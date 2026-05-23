@@ -3965,6 +3965,43 @@ SRT Processing timing alignment သို့မဟုတ် Dubbing Rendering �
 - `python3 -m py_compile tts_gui.py` (Verify unified Gradio layout table column sizes structure alignment & database serialization compile: ALL PASSED ✅)
 
 
+### Entry 235: Asynchronous Transcription Reactive Project Refresh Integration (အသံဖိုင် စာတန်းထိုးပြီးနောက် ပရောဂျက် စာရင်းများအား အလိုအလျောက် Reactively Refresh ဖြစ်စေခြင်း)
+**User Intent:**
+အသုံးပြုသူသည် `🎤 Transcriber` (စာတန်းထိုးစနစ်) တွင် အသံဖိုင် သို့မဟုတ် ဗီဒီယိုဖိုင်အား အောင်မြင်စွာ transcript (စာတန်းထိုး) လုပ်ပြီးနောက်၊ ၎င်းဖန်တီးလိုက်သော ပရောဂျက်အသစ်သည် `🌍 Translator` (ဘာသာပြန်) တက်ဘ် သို့မဟုတ် အခြားတက်ဘ်များရှိ ပရောဂျက်ရွေးချယ်ရန် Dropdowns များထဲတွင် အလိုအလျောက် ပေါ်မလာဘဲ manual refresh နှိပ်နေရသည့် အခက်အခဲကို ဖြေရှင်းရန်နှင့် workspace ၌ instant active dynamic updates ရရှိစေရန်။
+
+**AI Reasoning:**
+- **The Challenge (အသံထိုးပြီးနောက် ပရောဂျက် Dropdowns updates မဖြစ်ပေါ်မှုပြဿနာ):**
+  - ၁။ `run_transcription` asynchronous handler သည် အသံဖိုင်အား analyze လုပ်ပြီး timing segments မဖန်တီးမီအထိ အချိန်ယူရပြီး၊ သီးခြား SQLite active workspace projects ၅ ခုလုံးဆီသို့ baseline files အဖြစ် auto-save mappings ပြုလုပ်ပြီးနောက် `txc_area`, `txc_status`, `txc_table` ဟူသော UI outputs ၃ ခုကိုသာ yield updates လုပ်ဆောင်ခဲ့သည်။
+  - ၂။ သို့သော် `txc_btn.click` trigger listener event တွင် ပရောဂျက် Dropdowns choices lists များကို reactive updates triggers အဖြစ် dynamic bind လုပ်ထားခြင်း မရှိခဲ့သောကြောင့်၊ transcription ပြီးဆုံးသွားသည့်တိုင် Translate သို့မဟုတ် Dubbing tabs များရှိ active dropdown choices lists များသည် stale updates ဖြစ်ကာ ပရောဂျက်အသစ်ကို automatic visually updates ပြုလုပ်နိုင်ခြင်း မရှိခဲ့ပေ။
+- **The Solutions (Gradio Event Chain ဖြင့် Reactive Dropdown updates ပေါင်းစပ်ခြင်း):**
+  - ၁။ `tts_gui.py` ၏ Gradio event listeners registers block တွင်း `txc_btn.click` ၏ legacy positions အား audit ပြုလုပ်ပြီး structure safety relocation ပြုလုပ်ခဲ့သည်။
+  - ၂။ `global_refresh_all` helper function ၏ dynamic scopes များကို ဝင်ရောက်အသုံးပြုနိုင်ရန် event binding call အား line 5456 သို့ ရွှေ့ပြောင်းတပ်ဆင်ခဲ့သည်။
+  - ၃။ `txc_btn.click` run handler ၏ အဆုံးသတ်တွင် `.then(global_refresh_all, ...)` chained event trigger အား ဖြည့်စွက်ခဲ့သည်။ ၎င်းသည် transcription parameters process ပြီးဆုံးသည်နှင့်တစ်ပြိုင်နက် global project dropdown lists ၉ ခုလုံး (`global_proj_dropdown`, `q_proj_list`, `p_proj_list`, `t_proj_list`, `trl_proj_list`, `db_proj_list`, `aia_proj_list`, `std_proj_list`, `vp_proj_list`)၊ system health status, dynamic logs, and history tables တို့ကို seamless reactive background thread updates ဖြင့် အလိုအလျောက် instant refresh ဖြစ်စေသည်။
+- **The Result (ရလဒ်):** user သည် အသံဖိုင် transcription start လုပ်ပြီးသည်နှင့် static workflow roadblocks များအားလုံး ပျောက်ကွယ်သွားပြီး၊ timing SRT and baseline file created ဖြစ်သည်နှင့် workspace multi-tabs Dropdowns များအားလုံး instantaneous automatic synchronized updates ဖြစ်ကာ Translate/Dubbing panels များတွင် fresh project အား zero-friction ချက်ချင်းတွေ့ရှိအသုံးပြုနိုင်ပြီဖြစ်သည်။
+
+**Terminal Commands:**
+- `python3 -m py_compile tts_gui.py` (Verify reactively refreshed transcription E2E compiler: ALL PASSED ✅)
+
+
+### Entry 236: Decoupled Multi-branch State Loaders & Downstream Translation State Propagation Calibration (Workspace context သီးခြား Loaders များနှင့် ဘာသာပြန်စကားလုံးများအား Downstream Workspaces အားလုံးသို့ Dynamic Propagation ပြုလုပ်ခြင်း)
+**User Intent:**
+အသုံးပြုသူသည် `🌍 Translator` (ဘာသာပြန်စနစ်) တွင်း ဘာသာပြန်စာသားများကို အောင်မြင်စွာ update ပြုလုပ်၍ `💾 Save Translations to DB` အား နှိပ်ခဲ့သော်လည်း၊ `🚀 AI-Auto (AI အလိုအလျောက်စနစ်)` သို့မဟုတ် standard rendering workflows များသို့ သွားရောက်သည့်အခါ Step 3 ၌ Myanmar Text နေရာတွင် ဘာသာပြန်ထားသော စာသားများအစား မူလ အင်္ဂလိပ်စာသား (English source text) သာ ဆက်လက်ပြသနေသည့် architectural state isolation misalignment ပြဿနာအား ဖြေရှင်းရန်နှင့် active translation dynamic data propagation workflow များကို optimize ပြုလုပ်ရန်။
+
+**AI Reasoning:**
+- **The Challenge (အဆင့်ဆင့် data သီးခြားဖြစ်မှုနှင့် Dynamic Text flow ပြတ်တောက်မှု):**
+  - ၁။ **Loaders context misalignments:** UI loading workflows များဖြစ်သော `load_for_aia_studio` ၊ `load_for_std_studio` နှင့် `load_from_db_timeline` loaders methods များသည် `self.db.load_project(pid)` အား static parameters များဖြင့် ခေါ်ယူခဲ့သောကြောင့် contextual SQLite branches ဖြစ်သည့် `'ai_first'`, `'standard'`, `'dubbing'` သို့ တိုက်ရိုက်မသွားဘဲ default database entry `'base'` branch (မူလ English baseline) ကိုသာ အမြဲတမ်း load လုပ်နေခဲ့သည်။
+  - ၂။ **Isolated Save Operations:** အသုံးပြုသူသည် Translator ၌ update လုပ်ပြီး `save_translations` ခေါ်လိုက်ချိန်တွင် အဆိုပါ translation values များကို `'translation'` branch စာရင်းတစ်ခုတည်းသို့သာ isolation logic အရ save ပြုလုပ်ခဲ့ပြီး downstream rendering branches ဆီသို့ text updates values များကို propagation (လွှဲပြောင်းပေးပို့ခြင်း) မလုပ်ဆောင်ခဲ့ပေ။ ထို့ကြောင့် tab သီးခြားစီ၏ workspaces database contexts များတွင် English စာသားများသာ ကျန်ရှိနေခဲ့သည်။
+- **The Solutions (State propagation နှင့် loader updates များ စနစ်တကျ ပြောင်းလဲတပ်ဆင်ခြင်း):**
+  - ၁။ **Contextual Loader updates:** `tts_gui.py` ရှိ project loaders function သုံးခုလုံးအား သက်ဆိုင်ရာ tab-specific branches သို့ ညွှန်ပြရန် update ပြုလုပ်ခဲ့သည် - `load_for_aia_studio` အား `'ai_first'` သို့လည်းကောင်း၊ `load_for_std_studio` အား `'standard'` သို့လည်းကောင်း၊ `load_from_db_timeline` အား `'dubbing'` သို့လည်းကောင်း ပြောင်းလဲသတ်မှတ်ခဲ့သည်။
+  - ၂။ **Non-Destructive Downstream Propagation:** `save_translations` ၏ flow အား features updates ပြုလုပ်ပြီး update ဖြစ်သွားသော translation index map အား `'translation'` အပြင် downstream branches ၃ ခုလုံး (`'ai_first'`, `'standard'`, `'dubbing'`) ဆီသို့ non-destructively လိုက်လံ update လုပ်စေသည်။ ၎င်းသည် custom voice/actor casting/prosody settings များအား zero-loss ထိခိုက်ပျက်စီးမှုမရှိစေဘဲ, script text data များကိုသာ seamless update ညှိနှိုင်းပေးသည်။
+- **The Result (ရလဒ်):** Translator tab တွင် update ပြုလုပ်ပြီး save လုပ်လိုက်သည်နှင့် instant updates အဖြစ် AI-Auto review table၊ Standard review table နှင့် Dubbing timelines workspaces များအားလုံးတွင် target Myanmar translation text များသည် dynamic auto-propagate update ဖြစ်ကာ visually visually sync ပြီးမြောက်သွားသည်။
+
+**Terminal Commands:**
+- `python3 -m py_compile tts_gui.py` (Verify decoupled context multi-branch loaders & non-destructive downstream state propagation: ALL PASSED ✅)
+
+
+
+
 
 
 

@@ -1008,7 +1008,7 @@ def create_ui():
                 return empty_char, empty_rev, gr.update(visible=False), "❌ Select a project."
             try:
                 pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
+                data = self.db.load_project(pid, 'ai_first')
                 if not data: 
                     return empty_char, empty_rev, gr.update(visible=False), "❌ Project not found."
                 
@@ -1090,7 +1090,7 @@ def create_ui():
                 return pd.DataFrame(), gr.update(visible=False), "❌ Select a project."
             try:
                 pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
+                data = self.db.load_project(pid, 'standard')
                 if not data: 
                     return pd.DataFrame(), gr.update(visible=False), "❌ Project not found."
                 
@@ -1117,7 +1117,7 @@ def create_ui():
                 return pd.DataFrame(), "❌ Select a project.", gr.update(), gr.update()
             try:
                 pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
+                data = self.db.load_project(pid, 'dubbing')
                 if not data: 
                     return pd.DataFrame(), "❌ Project not found.", gr.update(), gr.update()
                 
@@ -1998,9 +1998,8 @@ def create_ui():
         def save_translations(self, trl_df):
             if self.current_project_id is None: return "❌ No active project ID."
             try:
-                data = self.db.load_project(self.current_project_id, 'translation')
-                lines = data["lines"]
-                
+                # 1. Parse translations from dataframe
+                trans_map = {}
                 if isinstance(trl_df, dict):
                     headers = trl_df.get("headers", [])
                     data_rows = trl_df.get("data", [])
@@ -2009,17 +2008,32 @@ def create_ui():
                     except ValueError:
                         return "❌ Error: 'Myanmar Translation' column not found."
                     for i, row in enumerate(data_rows):
-                        if i < len(lines):
-                            lines[i]["text"] = str(row[trans_idx])
+                        trans_map[i] = str(row[trans_idx])
                 elif hasattr(trl_df, "iterrows"):
                     for i, row in trl_df.iterrows():
-                        if i < len(lines):
-                            lines[i]["text"] = str(row["Myanmar Translation"])
+                        trans_map[i] = str(row["Myanmar Translation"])
                 else:
                     return f"❌ Error: Unsupported format: {type(trl_df)}"
 
-                self.db.save_project_state(self.current_project_id, lines, 'translation')
-                return f"💾 Saved translations for project ID: {self.current_project_id}"
+                # 2. Save translation to 'translation' context branch
+                data_trl = self.db.load_project(self.current_project_id, 'translation')
+                lines_trl = data_trl["lines"]
+                for i in range(len(lines_trl)):
+                    if i in trans_map:
+                        lines_trl[i]["text"] = trans_map[i]
+                self.db.save_project_state(self.current_project_id, lines_trl, 'translation')
+
+                # 3. Propagate translations to downstream branches non-destructively
+                for context in ['ai_first', 'standard', 'dubbing']:
+                    data_branch = self.db.load_project(self.current_project_id, context)
+                    if data_branch:
+                        lines_branch = data_branch["lines"]
+                        for i in range(len(lines_branch)):
+                            if i in trans_map:
+                                lines_branch[i]["text"] = trans_map[i]
+                        self.db.save_project_state(self.current_project_id, lines_branch, context)
+
+                return f"💾 Saved translations and propagated to all dubbing workspaces for project ID: {self.current_project_id}"
             except Exception as e: return f"❌ Save Error: {e}"
 
         def update_studio_mode(self, mode):
@@ -5208,7 +5222,7 @@ def create_ui():
             [save_quick_status, db_proj_list, q_proj_list, t_proj_list, trl_proj_list, std_proj_list, aia_proj_list, p_proj_list, vp_proj_list]
         )
         lab_btn.click(service.synthesize_lab, [lab_text, lab_ref, lab_voice, lab_style], [lab_out, info_out, hist_table])
-        txc_btn.click(service.run_transcription, [txc_file, txc_lang, txc_engine, txc_gap_threshold, txc_max_words], [txc_area, txc_status, txc_table])
+        # txc_btn.click is registered below to chain reactive UI project dropdown updates
         txc_save_btn.click(service.save_transcription_edits, [txc_table], [txc_status])
         
         gen_scene_btn.click(service.run_prompter_analysis, [prompter_srt_table, recap_lang_sel], [prompter_table, prompter_status, recap_audio_out])
@@ -5454,6 +5468,16 @@ def create_ui():
 
         for r_btn in [q_refresh_btn, p_refresh_btn, t_refresh_btn, refresh_trl_btn, refresh_proj_btn, refresh_aia_btn, refresh_std_btn, refresh_btn, vp_refresh_btn]:
             r_btn.click(global_refresh_all, None, [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out, hist_table])
+
+        txc_btn.click(
+            service.run_transcription,
+            [txc_file, txc_lang, txc_engine, txc_gap_threshold, txc_max_words],
+            [txc_area, txc_status, txc_table]
+        ).then(
+            global_refresh_all,
+            None,
+            [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out, hist_table]
+        )
 
         def global_delete_and_refresh(choice):
             msg = service.delete_db_project(choice)
