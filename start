@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# start — One-Command Robust Web UI Launcher with Auto-Environment Initialization
+
+set -e
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$PROJECT_DIR"
+
+echo "=========================================================="
+echo "🎬 Myanmar TTS & Cinematic Dubbing Studio Launcher"
+echo "=========================================================="
+
+# 1. Port Conflict Resolution
+echo "🔌 Scanning for processes using Port 7860..."
+if command -v fuser &> /dev/null; then
+    fuser -k 7860/tcp || true
+elif command -v lsof &> /dev/null; then
+    PID=$(lsof -t -i:7860) || true
+    if [ -not -z "$PID" ]; then
+        echo "🧹 Stopping legacy server instance (PID: $PID)..."
+        kill -9 $PID || true
+    fi
+fi
+
+# 2. Virtual Environment Verification
+if [ ! -d "venv" ]; then
+    echo "📦 Virtual Environment 'venv' not found. Initializing..."
+    python3 -m venv venv
+    echo "✅ Virtual Environment initialized."
+    
+    echo "⬇️ Installing library requirements (this may take a few minutes)..."
+    source venv/bin/activate
+    pip install --upgrade pip setuptools wheel
+    pip install -r requirements.txt
+    echo "✅ Dependencies successfully installed."
+else
+    echo "📦 Activating existing virtual environment..."
+    source venv/bin/activate
+fi
+
+# 3. Execution launch
+echo "🚀 Launching Gradio Web UI on http://localhost:7860..."
+venv/bin/python3 tts_gui.py

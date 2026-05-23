@@ -1,0 +1,33 @@
+phase 1
+first read detail GEMIMI.md and keep the knowledge, second read detail project architecture_walkthrough.md keep the knowledge,
+third read detail LEARNING_JOURNAL.md keep the knowledge, foruth read detail TODO.md keep the knowledge after that use this those detail knowledge to make project_detail_infoV1.md. 
+phase 2
+Read all the python code files in this folder detail, keep the knowledge again.
+phase 3
+use phase 1 knowledge and phase 2 knowledge to make project_detail_infoV2.md 
+phase 4
+rebuild system that can used with automate ai agent  like open claw in minimum effort of human involving. If you need another infrastructure for my request, you can use cloudflaer free service, Docker technology, free resources from hugging face,https://github.com/imputnet/cobalt, https://github.com/puppeteer/puppeteer
+
+following are my system detail for your reference,
+# System Details Report
+---
+
+## Report details
+- **Date generated:**                              2026-05-20 11:04:16
+
+## Hardware Information:
+- **Hardware Model:**                              Lenovo ThinkPad X280
+- **Memory:**                                      8.0 GiB
+- **Processor:**                                   Intel® Core™ i7-8550U × 8
+- **Graphics:**                                    Intel® UHD Graphics 620 (KBL GT2)
+- **Disk Capacity:**                               256.1 GB
+
+## Software Information:
+- **Firmware Version:**                            N20ET74W (1.59 )
+- **OS Name:**                                     Ubuntu 24.04.4 LTS
+- **OS Build:**                                    (null)
+- **OS Type:**                                     64-bit
+- **GNOME Version:**                               46
+- **Windowing System:**                            Wayland
+- **Kernel Version:**                              Linux 6.17.0-29-generic
+

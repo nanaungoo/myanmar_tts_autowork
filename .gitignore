@@ -1,0 +1,63 @@
+# Python Caching & Compilation
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+
+# Environments & Virtual Envs
+venv/
+.venv/
+env/
+ENV/
+dist/
+build/
+*.egg-info/
+
+# Credentials & API Keys
+.env
+*.env
+.secret*
+secrets.json
+
+# Local Databases & Registry State
+*.db
+*.sqlite
+*.sqlite3
+.myanmar_tts.db
+.myanmar_tts.db-journal
+
+# App Synthesis Outputs
+tts_output/
+recaps/
+*.wav
+*.mp3
+*.mp4
+*.srt
+*.json
+
+# Downloaded AI Models & Heavy Assets Cache
+models/
+vosk-model-*/
+.cache/
+huggingface/
+
+# Node.js (Puppeteer & UI Agent Drivers)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+
+# OS Junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.directory
+
+# Rust / Cargo Compilations
+rust_audio_engine/target/
+**/target/
+**/*.whl
+Cargo.lock
+
