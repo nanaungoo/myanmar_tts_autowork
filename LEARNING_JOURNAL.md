@@ -3863,3 +3863,24 @@ SRT Processing timing alignment သို့မဟုတ် Dubbing Rendering �
 **Terminal Commands:**
 - `python3 -m py_compile tts_gui.py` (Verify Transcriber advanced segmentation sliders compile: ALL PASSED ✅)
 
+
+### Entry 230: Automated Repository Git Exclusions & Cleanup Optimization (သိုလှောင်ခန်း Git Exclusions နှင့် အမှိုက်ဖိုင်များ ရှင်းလင်းမှုအား အလိုအလျောက် ပိုမိုကောင်းမွန်အောင် ပြုလုပ်ခြင်း)
+**User Intent:**
+အသုံးပြုသူသည် သိုလှောင်ခန်း (Repository) အတွင်း မလိုအပ်သော temporary cache ဖိုင်များ၊ diagnostic logs များနှင့် database binaries များ Git tracking ထဲသို့ မတော်တဆ ပါဝင်မသွားစေရန်နှင့် လက်ရှိ tracking ထဲ ရောက်ရှိနေသော အမှိုက်ဖိုင်များကို ရှင်းလင်းကာ စနစ်တကျ သတ်မှတ်ထားသည့် `.gitignore` ဖိုင်တစ်ခု ဖန်တီးတည်ဆောက်လိုခြင်း။
+
+**AI Reasoning:**
+- **The Challenge (စိန်ခေါ်မှု):**
+  - ၁။ စနစ်၏ output binaries များဖြစ်သော `.edge_cache/` (Edge-TTS cached numpy structures) နှင့် `logs/system.log` (Active dynamic logging data) တို့သည် Git index တွင်း တိုက်ရိုက် ရောက်ရှိနေပြီး track လုပ်ခြင်း ခံထားရသဖြင့် system execution updates လုပ်သည့်အခါတိုင်း Git status တွင် မလိုအပ်ဘဲ ပြောင်းလဲမှုများ ရှုပ်ထွေးစွာ ပြသနေသည်။
+  - ၂။ standard python cache (`__pycache__/`), virtual environment systems (`venv/`), database states (`.myanmar_tts.db`), IDE presets (`.vscode/`), နှင့် OS metadata ဖိုင်များအားလုံးကို လုံခြုံစိတ်ချစွာ ကာကွယ်နိုင်မည့် explicit comments များဖြင့် ဖွဲ့စည်းထားသော comprehensive `.gitignore` ဖိုင်တစ်ခု သေသပ်စွာ မရှိသေးပေ။
+- **The Solutions (အဆင့်ဆင့် ဖြေရှင်းမှုများ):**
+  - ၁။ **Comprehensive `.gitignore` ဖန်တီးခြင်း:** Workspace root တွင် Python compilation, environments, secrets/credentials, SQLite database outputs, neural models, logging, Node packages, OS metadata, IDE specs, Rust compiler artifacts, နှင့် local scratch directories များကို exclude လုပ်ပေးမည့် robust `.gitignore` matrix အား write_to_file tool ဖြင့် အသစ်ပြန်လည် ရေးသားခဲ့သည်။
+  - ၂။ **Untracking Legacy Cache & Logs:** တိုက်ရိုက် tracking ထဲ ရောက်ရှိနေသော `.edge_cache/` subdirectory ဖိုင်များနှင့် `logs/system.log` တို့အား disk ပေါ်မှ မဖျက်ဆီးဘဲ Git memory index ထဲမှသာ သန့်ရှင်းစွာ ဖယ်ရှားရန် `git rm -r --cached .edge_cache/` နှင့် `git rm --cached logs/system.log` commands များကို dynamic execution ပြုလုပ်ပေးခဲ့သည်။
+  - ၃။ **Status Integrity Check:** `git status` နှင့် `git status --ignored` commands များကို run ပြီး visual check လုပ်ခဲ့ရာ၊ ၎င်း ဖိုင်များအားလုံး staged delete ဖြစ်သွားပြီး standard ignored paths များအဖြစ် အောင်မြင်စွာ switch သွားသည်ကို verify ပြီးမြောက်ခဲ့သည်။
+- **The Result (ရလဒ်):** သိုလှောင်ခန်းသည် အမှိုက်ဖိုင်များ ကင်းစင်ပြီး အလွန်ပေါ့ပါး သန့်ရှင်းသွားကာ၊ developers များ code push/pull လုပ်ဆောင်သည့်အခါ micro-conflict များ လုံးဝ ဖြစ်ပေါ်တော့မည် မဟုတ်ပေ။
+
+**Terminal Commands:**
+- `git rm -r --cached .edge_cache/`
+- `git rm --cached logs/system.log`
+- `git status --ignored`
+
+

@@ -1,63 +1,129 @@
+# ==============================================================================
+# MYANMAR TTS - UNIVERSAL GITIGNORE PROTOCOL
+# ==============================================================================
+
 # Python Caching & Compilation
 __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
 .mypy_cache/
+.ipynb_checkpoints/
 
-# Environments & Virtual Envs
+# Virtual Environments
 venv/
 .venv/
 env/
 ENV/
+venv.bak/
+.env.bak/
+
+# Packaging & Distribution
 dist/
 build/
 *.egg-info/
+*.egg
+.eggs/
+eggs/
+parts/
+bin/
+var/
+sdist/
+develop-eggs/
+downloads/
+lib/
+lib64/
+parts/
+share/
+var/
+*.manifest
+*.spec
 
-# Credentials & API Keys
+# Credentials, Secrets & Environment Variables
 .env
 *.env
+.env.*
 .secret*
 secrets.json
+*.pem
+*.key
+*.pub
+*.cert
 
-# Local Databases & Registry State
+# Local Databases, State & Registry
 *.db
 *.sqlite
 *.sqlite3
 .myanmar_tts.db
 .myanmar_tts.db-journal
+*.db-shm
+*.db-wal
 
-# App Synthesis Outputs
+# Myanmar TTS Engine Audio & Subtitle Outputs
 tts_output/
 recaps/
 *.wav
 *.mp3
+*.m4a
+*.ogg
+*.flac
 *.mp4
 *.srt
-*.json
+*.vtt
 
-# Downloaded AI Models & Heavy Assets Cache
+# AI/ML Downloaded Models & Heavy Asset Cache
 models/
 vosk-model-*/
 .cache/
 huggingface/
+.edge_cache/
+.npm/
 
-# Node.js (Puppeteer & UI Agent Drivers)
-node_modules/
+# Logs & Diagnostics
+logs/
+*.log
+*.log.*
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-package-lock.json
+pnpm-debug.log*
 
-# OS Junk
+# Node.js (Puppeteer, UI Test Drivers & GUI Assets)
+node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# IDE & Editor Configurations
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+*.swo
+.project
+.classpath
+.settings/
+.project.json
+
+# Operating System Files
 .DS_Store
+.DS_Store?
+._*
 Thumbs.db
 desktop.ini
 .directory
+.Spotlight-V100
+.Trashes
 
-# Rust / Cargo Compilations
+# Rust & Cargo Compilation Artifacts (Cross-Engine Stitching)
 rust_audio_engine/target/
 **/target/
 **/*.whl
 Cargo.lock
 
+# Developer Scratchpads (Ignore untracked local experiments)
+# Note: Existing tracked files in scratch/ will remain tracked.
+# scratch/
