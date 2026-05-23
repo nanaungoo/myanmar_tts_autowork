@@ -193,12 +193,14 @@
 - [x] **Phase 32: Transcriber Advanced Segmentation Interface Integration**
     - [x] **Interactive Sliders Layout:** Built and styled the expandable `"⚙️ Advanced Segmentation Settings"` accordion panel in `tts_gui.py` featuring custom controllers for dynamic Silence Gap Threshold and Max Words per segment parameters.
     - [x] **Dynamic Synthesis Event Bindings:** Upgraded the `run_transcription` method parameters and its corresponding click listener click bindings to dynamically pass slider choices down to `process_transcription_to_srt`.
+- [x] **Phase 33: Cinematic Mode Audio-Aware Video Prompter + Production Package Export**
+    - [x] **Dynamic Scene Slicing & Context Splicing:** Upgraded `run_prompter_analysis` to dynamically slice segment waveforms using `pydub` and pass them into the multimodal scene content generator.
+    - [x] **AITranslator Schema & Sentiment Mapping:** Enhanced `generate_scene_content()` and `SceneContentResult` schema to support dynamic audio context payload ingestion and emotion/vocal-tone `emotion_tags` parsing.
+    - [x] **Database Migration & Schema Alignment:** Extended `initialize_database` with query checks to dynamically migrate the `scene_analysis` table, adding `emotion_tags` column structure and updating storage callbacks.
+    - [x] **Automated Localized Narrative Synthesis:** Configured AI Scene Recaps to synthesize Burmese recaps (standard or AI-mode) using designated localized voices instantly upon analysis, saving outputs to DB.
+    - [x] **Production Package Export:** Engineered E2E packaging export (`export_package_file` component) backing standard and AI-First timelines, packaging master dub, SRT, prompts, recaps, and audios into a downloadable unified ZIP package.
 
 ## 🚧 Next Steps
-- [ ] **Phase 16: Audio-Aware Video Prompter + Final Export**
-    - [ ] Upgrade `generate_scene_content()` in `tts_translator.py` to accept original audio per scene.
-    - [ ] Add `emotion_tags` field to scene content output.
-    - [ ] Build Export Package button → `dubbed_audio.wav` + `myanmar_subtitles.srt` + `video_prompts.txt` + `myanmar_recap.txt`.
 - [ ] **Phase 17: Puppeteer Automation & Webhooks Integration (Discussed Backlog)**
     - [ ] Add dedicated CSS class attributes (`status-yellow`, `status-green`, `status-red`) and data-attributes (`data-status="processing"`) to Gradio dashboard UI components in `tts_gui.py` to maximize Puppeteer tracking speed.
     - [ ] Create a production-ready SQLite job consumer worker daemon (`puppeteer_worker.js`) to continuously poll, synthesize, and commit multi-movie E2E batches in the background.

@@ -103,6 +103,13 @@ class DatabaseManager:
             except sqlite3.OperationalError:
                 pass
             
+            # Migration: Add emotion_tags to scene_analysis
+            try:
+                cursor.execute('ALTER TABLE scene_analysis ADD COLUMN emotion_tags TEXT')
+            except sqlite3.OperationalError:
+                pass
+
+            
             # History Table
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS history (
@@ -144,6 +151,7 @@ class DatabaseManager:
                     video_prompt TEXT,
                     narrative_recap TEXT,
                     recap_audio_path TEXT,
+                    emotion_tags TEXT,
                     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE,
                     UNIQUE(project_id, scene_id)
@@ -297,20 +305,34 @@ class DatabaseManager:
             cursor.execute('UPDATE projects SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', (project_id,))
             conn.commit()
 
-    def save_scene_analysis(self, project_id: int, scene_id: str, prompt: str, recap: str, audio_path: str = "") -> None:
+    def save_scene_analysis(self, project_id: int, scene_id: str, prompt: str, recap: str, audio_path: str = "", emotion_tags: str = "") -> None:
         """Saves or updates AI prompter analysis for a scene."""
         try:
             with self._get_connection() as conn:
                 cursor = conn.cursor()
-                cursor.execute('''
-                    INSERT INTO scene_analysis (project_id, scene_id, video_prompt, narrative_recap, recap_audio_path, updated_at)
-                    VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                    ON CONFLICT(project_id, scene_id) DO UPDATE SET
-                        video_prompt=excluded.video_prompt,
-                        narrative_recap=excluded.narrative_recap,
-                        recap_audio_path=excluded.recap_audio_path,
-                        updated_at=CURRENT_TIMESTAMP
-                ''', (project_id, scene_id, prompt, recap, audio_path))
+                try:
+                    cursor.execute('''
+                        INSERT INTO scene_analysis (project_id, scene_id, video_prompt, narrative_recap, recap_audio_path, emotion_tags, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                        ON CONFLICT(project_id, scene_id) DO UPDATE SET
+                            video_prompt=excluded.video_prompt,
+                            narrative_recap=excluded.narrative_recap,
+                            recap_audio_path=excluded.recap_audio_path,
+                            emotion_tags=excluded.emotion_tags,
+                            updated_at=CURRENT_TIMESTAMP
+                    ''', (project_id, scene_id, prompt, recap, audio_path, emotion_tags))
+                except sqlite3.OperationalError as op_err:
+                    # Fallback if emotion_tags column doesn't exist
+                    logger.warning(f"⚠️ Missing emotion_tags column in scene_analysis: {op_err}")
+                    cursor.execute('''
+                        INSERT INTO scene_analysis (project_id, scene_id, video_prompt, narrative_recap, recap_audio_path, updated_at)
+                        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                        ON CONFLICT(project_id, scene_id) DO UPDATE SET
+                            video_prompt=excluded.video_prompt,
+                            narrative_recap=excluded.narrative_recap,
+                            recap_audio_path=excluded.recap_audio_path,
+                            updated_at=CURRENT_TIMESTAMP
+                    ''', (project_id, scene_id, prompt, recap, audio_path))
                 conn.commit()
         except Exception as e:
             logger.error(f"❌ Failed to save scene analysis: {e}")
@@ -320,17 +342,32 @@ class DatabaseManager:
         try:
             with self._get_connection() as conn:
                 cursor = conn.cursor()
-                cursor.execute('''
-                    SELECT scene_id, video_prompt, narrative_recap, recap_audio_path
-                    FROM scene_analysis WHERE project_id = ? ORDER BY scene_id ASC
-                ''', (project_id,))
-                rows = cursor.fetchall()
-                return [
-                    {
-                        "scene_id": r[0], "video_prompt": r[1],
-                        "narrative_recap": r[2], "recap_audio_path": r[3]
-                    } for r in rows
-                ]
+                try:
+                    cursor.execute('''
+                        SELECT scene_id, video_prompt, narrative_recap, recap_audio_path, emotion_tags
+                        FROM scene_analysis WHERE project_id = ? ORDER BY scene_id ASC
+                    ''', (project_id,))
+                    rows = cursor.fetchall()
+                    return [
+                        {
+                            "scene_id": r[0], "video_prompt": r[1],
+                            "narrative_recap": r[2], "recap_audio_path": r[3],
+                            "emotion_tags": r[4] if len(r) > 4 and r[4] is not None else ""
+                        } for r in rows
+                    ]
+                except sqlite3.OperationalError:
+                    cursor.execute('''
+                        SELECT scene_id, video_prompt, narrative_recap, recap_audio_path
+                        FROM scene_analysis WHERE project_id = ? ORDER BY scene_id ASC
+                    ''', (project_id,))
+                    rows = cursor.fetchall()
+                    return [
+                        {
+                            "scene_id": r[0], "video_prompt": r[1],
+                            "narrative_recap": r[2], "recap_audio_path": r[3],
+                            "emotion_tags": ""
+                        } for r in rows
+                    ]
         except Exception as e:
             logger.error(f"❌ Failed to get scene analysis: {e}")
             return []

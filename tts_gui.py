@@ -2083,8 +2083,8 @@ def create_ui():
                 if scene_id not in scenes: scenes[scene_id] = []
                 scenes[scene_id].append({
                     "text": row["Text"],
-                    "start_sec": row["Start"],
-                    "duration_sec": row["Dur"],
+                    "start_sec": float(row["Start"]),
+                    "duration_sec": float(row["Dur"]),
                     "persona": row.get("Persona", "")
                 })
             
@@ -2092,7 +2092,13 @@ def create_ui():
                 yield None, "❌ No Scene IDs found in the Dubbing Studio table.", None
                 return
             
-            # 2. Initialize AI
+            # 2. Get original source audio path
+            source_file = None
+            if self.current_project_id:
+                proj_info = self.db.load_project(self.current_project_id)
+                source_file = proj_info.get("source_file") if proj_info else None
+            
+            # 3. Initialize AI
             config = self.get_ai_config("gemini", scope="prompter")
             api_key = self._load_api_key()
             analyzer = AITranslator(api_key=api_key, rate_config=config, db=self.db, system_prompt=config.get("system_prompt"))
@@ -2101,14 +2107,41 @@ def create_ui():
             yield None, f"⏳ Analyzing {len(scenes)} scenes...", None
             
             for sid, lines in scenes.items():
+                scene_audio_path = None
+                if source_file and os.path.exists(source_file):
+                    try:
+                        from pydub import AudioSegment
+                        scene_start = min([l["start_sec"] for l in lines])
+                        scene_end = max([l["start_sec"] + l["duration_sec"] for l in lines])
+                        
+                        logger.info(f"🔪 Slicing scene {sid} audio from original track ({scene_start:.2f}s to {scene_end:.2f}s)...")
+                        audio = AudioSegment.from_file(source_file)
+                        start_ms = int(scene_start * 1000)
+                        end_ms = int(scene_end * 1000)
+                        start_ms = max(0, start_ms)
+                        end_ms = min(len(audio), end_ms)
+                        
+                        scene_slice = audio[start_ms:end_ms]
+                        temp_dir = "./recaps"
+                        os.makedirs(temp_dir, exist_ok=True)
+                        scene_audio_path = os.path.join(temp_dir, f"scene_{self.current_project_id}_{sid}.wav")
+                        scene_slice.export(scene_audio_path, format="wav")
+                        logger.info(f"✅ Scene {sid} slice exported: {scene_audio_path}")
+                    except Exception as slice_err:
+                        logger.error(f"⚠️ Failed to slice scene audio: {slice_err}")
+                        scene_audio_path = None
+                
                 try:
-                    content, status = await analyzer.generate_scene_content(sid, lines, target_lang=target_lang)
+                    content, status = await analyzer.generate_scene_content(sid, lines, target_lang=target_lang, audio_path=scene_audio_path)
                     recap_audio = None
                     if content:
                         recap_text = content.get("recap", "")
-                        results.append([sid, content.get("video_prompt", ""), recap_text])
+                        emotions_list = content.get("emotion_tags", [])
+                        emotions_str = ", ".join(emotions_list) if isinstance(emotions_list, list) else str(emotions_list)
+                        
+                        results.append([sid, content.get("video_prompt", ""), recap_text, emotions_str])
                         # 🎙️ Automatically synthesize the recap
-                        yield pd.DataFrame(results, columns=["Scene", "AI Video Prompt", "AI Narrative Recap"]), f"🎙️ Narrating Scene {sid} recap...", None
+                        yield pd.DataFrame(results, columns=["Scene", "AI Video Prompt", "AI Narrative Recap", "AI Emotion Tags"]), f"🎙️ Narrating Scene {sid} recap...", None
                         recap_audio = await self.synthesize_recap(recap_text, target_lang)
                         # 💾 Save to Database
                         if self.current_project_id:
@@ -2117,16 +2150,23 @@ def create_ui():
                                 sid, 
                                 content.get("video_prompt", ""), 
                                 recap_text, 
-                                recap_audio or ""
+                                recap_audio or "",
+                                emotions_str
                             )
                     else:
-                        results.append([sid, f"Error: {status}", ""])
+                        results.append([sid, f"Error: {status}", "", ""])
                 except Exception as e:
-                    results.append([sid, f"Fatal Error: {e}", ""])
+                    results.append([sid, f"Fatal Error: {e}", "", ""])
+                finally:
+                    if scene_audio_path and os.path.exists(scene_audio_path):
+                        try:
+                            os.remove(scene_audio_path)
+                        except:
+                            pass
                 
-                yield pd.DataFrame(results, columns=["Scene", "AI Video Prompt", "AI Narrative Recap"]), f"✅ Processed Scene {sid}", recap_audio
+                yield pd.DataFrame(results, columns=["Scene", "AI Video Prompt", "AI Narrative Recap", "AI Emotion Tags"]), f"✅ Processed Scene {sid}", recap_audio
             
-            yield pd.DataFrame(results, columns=["Scene", "AI Video Prompt", "AI Narrative Recap"]), "🏁 Analysis Complete.", None
+            yield pd.DataFrame(results, columns=["Scene", "AI Video Prompt", "AI Narrative Recap", "AI Emotion Tags"]), "🏁 Analysis Complete.", None
 
         def load_prompter_data(self, project_id):
             """Loads saved scene analysis from the database into the Prompter table."""
@@ -2137,11 +2177,155 @@ def create_ui():
             results = []
             latest_audio = None
             for r in data:
-                results.append([r["scene_id"], r["video_prompt"], r["narrative_recap"]])
+                results.append([
+                    r["scene_id"], 
+                    r["video_prompt"], 
+                    r["narrative_recap"],
+                    r.get("emotion_tags", "")
+                ])
                 if r["recap_audio_path"]: latest_audio = r["recap_audio_path"]
             
-            df = pd.DataFrame(results, columns=["Scene", "AI Video Prompt", "AI Narrative Recap"])
+            df = pd.DataFrame(results, columns=["Scene", "AI Video Prompt", "AI Narrative Recap", "AI Emotion Tags"])
             return df, f"✅ Loaded {len(results)} scenes from database.", latest_audio
+
+        def find_dubbed_audio(self) -> Optional[str]:
+            if self.current_project_id is None:
+                return None
+            p1 = os.path.join(self.output_dir, f"ai_first_{self.current_project_id}", "dubbed_audio.wav")
+            if os.path.exists(p1):
+                return p1
+            p2 = os.path.join(self.output_dir, "projects", f"proj_{self.current_project_id}", "dubbed_audio.wav")
+            if os.path.exists(p2):
+                return p2
+            return None
+
+        def compile_master_audio_on_the_fly(self, project_id: int) -> Optional[str]:
+            """Compiles the master dubbed audio on the fly by concatenating all rendered segments."""
+            try:
+                data = self.db.load_project(project_id)
+                if not data:
+                    return None
+                
+                lines = data.get("lines", [])
+                if not lines:
+                    return None
+                
+                proj_dir = os.path.join(self.output_dir, "projects", f"proj_{project_id}")
+                ai_dir = os.path.join(self.output_dir, f"ai_first_{project_id}")
+                
+                segment_dir = os.path.join(proj_dir, "segments")
+                if not os.path.exists(segment_dir) or not os.listdir(segment_dir):
+                    segment_dir = os.path.join(ai_dir, "segments")
+                
+                if not os.path.exists(segment_dir) or not os.listdir(segment_dir):
+                    logger.warning("⚠️ No segments found to stitch on the fly.")
+                    return None
+                
+                import numpy as np
+                from scipy.io import wavfile
+                from tts_utils import write_wav
+                
+                dubbed_segments = []
+                sample_rate = 24000
+                
+                for i in range(len(lines)):
+                    seg_file_0 = os.path.join(segment_dir, f"seg_{i:04d}.wav")
+                    seg_file_1 = os.path.join(segment_dir, f"seg_{i+1:04d}.wav")
+                    
+                    seg_file = seg_file_0 if os.path.exists(seg_file_0) else seg_file_1
+                    
+                    if os.path.exists(seg_file):
+                        try:
+                            sr, audio_np = wavfile.read(seg_file)
+                            dubbed_segments.append(audio_np)
+                            sample_rate = sr
+                        except Exception as e:
+                            logger.error(f"Error reading segment {seg_file}: {e}")
+                            dur = float(lines[i].get("duration_sec", 1.0))
+                            dubbed_segments.append(np.zeros(int(dur * sample_rate), dtype=np.int16))
+                    else:
+                        dur = float(lines[i].get("duration_sec", 1.0))
+                        dubbed_segments.append(np.zeros(int(dur * sample_rate), dtype=np.int16))
+                
+                if dubbed_segments:
+                    full_audio = np.concatenate(dubbed_segments)
+                    out_path = os.path.join(self.output_dir, f"dubbed_audio_compiled_{project_id}.wav")
+                    write_wav(out_path, full_audio, sample_rate)
+                    return out_path
+            except Exception as e:
+                logger.error(f"Failed to compile master audio on the fly: {e}")
+            return None
+
+        def export_production_package(self, prompter_df: pd.DataFrame) -> Tuple[gr.update, str]:
+            """Generates a structured ZIP archive containing dubbed audio, subtitles, video prompts, and narrative recaps."""
+            if self.current_project_id is None:
+                return gr.update(visible=False), "❌ Please load a project first."
+            
+            try:
+                dubbed_audio_path = self.find_dubbed_audio()
+                if not dubbed_audio_path or not os.path.exists(dubbed_audio_path):
+                    logger.info("🎬 dubbed_audio.wav not found on disk. Compiling on the fly...")
+                    dubbed_audio_path = self.compile_master_audio_on_the_fly(self.current_project_id)
+                
+                project_data = self.db.load_project(self.current_project_id)
+                if not project_data:
+                    return gr.update(visible=False), "❌ Project data not found."
+                
+                export_temp_dir = os.path.join(self.output_dir, f"export_temp_{self.current_project_id}")
+                os.makedirs(export_temp_dir, exist_ok=True)
+                
+                from tts_utils import write_srt
+                srt_temp_path = os.path.join(export_temp_dir, "myanmar_subtitles.srt")
+                lines_list = [{"start_sec": float(l["start_sec"]), "duration_sec": float(l["duration_sec"]), "text": l["text"]} for l in project_data["lines"]]
+                write_srt(lines_list, srt_temp_path)
+                
+                prompts_temp_path = os.path.join(export_temp_dir, "video_prompts.txt")
+                prompts_data = self.db.get_project_analysis(self.current_project_id)
+                prompt_lines = []
+                for p in prompts_data:
+                    prompt_lines.append(f"### SCENE {p['scene_id']} ###")
+                    prompt_lines.append(f"AI VIDEO PROMPT: {p['video_prompt']}")
+                    if p.get("emotion_tags"):
+                        prompt_lines.append(f"EMOTION TAGS: {p['emotion_tags']}")
+                    prompt_lines.append("=" * 40 + "\n")
+                
+                with open(prompts_temp_path, "w", encoding="utf-8") as f:
+                    f.write("\n".join(prompt_lines))
+                
+                recap_temp_path = os.path.join(export_temp_dir, "myanmar_recap.txt")
+                recap_lines = []
+                for p in prompts_data:
+                    recap_lines.append(f"### SCENE {p['scene_id']} NARRATIVE RECAP ###")
+                    recap_lines.append(p["narrative_recap"])
+                    recap_lines.append("-" * 30 + "\n")
+                
+                with open(recap_temp_path, "w", encoding="utf-8") as f:
+                    f.write("\n".join(recap_lines))
+                
+                import zipfile
+                zip_name = f"production_package_proj_{self.current_project_id}.zip"
+                zip_path = os.path.join(self.output_dir, zip_name)
+                
+                with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
+                    if dubbed_audio_path and os.path.exists(dubbed_audio_path):
+                        zipf.write(dubbed_audio_path, arcname="dubbed_audio.wav")
+                    zipf.write(srt_temp_path, arcname="myanmar_subtitles.srt")
+                    zipf.write(prompts_temp_path, arcname="video_prompts.txt")
+                    zipf.write(recap_temp_path, arcname="myanmar_recap.txt")
+                
+                for f_path in [srt_temp_path, prompts_temp_path, recap_temp_path]:
+                    try:
+                        if os.path.exists(f_path): os.remove(f_path)
+                    except: pass
+                try: os.rmdir(export_temp_dir)
+                except: pass
+                
+                return gr.update(value=zip_path, visible=True), f"🎉 Export Successful! Package contains dubbed audio, subtitles, video prompts, and narrative recaps."
+            except Exception as e:
+                logger.error(f"Failed to export production package: {e}")
+                return gr.update(visible=False), f"❌ Export Failed: {e}"
+
+
         
         async def synthesize_recap(self, text, lang):
             """Synthesizes the recap text in the appropriate language."""
@@ -2166,7 +2350,6 @@ def create_ui():
                 logger.info(f"✅ Recap audio saved to: {path}")
                 return path
             return None
-
         def export_prompts_to_txt(self, df: pd.DataFrame) -> str:
             if df is None or df.empty: return "No prompts to export."
             lines = []
@@ -2174,9 +2357,10 @@ def create_ui():
                 lines.append(f"### SCENE {row['Scene']}")
                 lines.append(f"PROMPT: {row.get('AI Video Prompt', '')}")
                 lines.append(f"RECAP: {row.get('AI Narrative Recap', '')}")
+                if 'AI Emotion Tags' in row and row['AI Emotion Tags']:
+                    lines.append(f"EMOTION TAGS: {row['AI Emotion Tags']}")
                 lines.append("-" * 20)
             return "\n".join(lines)
-
         def export_prompts_to_json(self, df: pd.DataFrame) -> str:
             if df is None or df.empty: return json.dumps({"error": "No data"})
             return df.to_json(orient="records", indent=4)
@@ -4115,12 +4299,15 @@ def create_ui():
                 
                 recap_audio_out = gr.Audio(label="🎙️ Recap Playback (Latest Scene)", type="filepath")
                 
-                prompter_table = gr.Dataframe(headers=["Scene", "AI Video Prompt", "AI Narrative Recap"], interactive=True)
+                prompter_table = gr.Dataframe(headers=["Scene", "AI Video Prompt", "AI Narrative Recap", "AI Emotion Tags"], interactive=True)
                 prompter_status = gr.Markdown("Assign Scene IDs in the Dubbing Studio or in the board below then click Generate.")
                 
                 with gr.Row():
                     export_prompts_txt = gr.Button("💾 Export to TXT / Copy to Clipboard")
                     export_prompts_json = gr.Button("💾 Export to JSON")
+                    export_package_btn = gr.Button("📦 Export Production Package", variant="primary")
+                
+                export_package_file = gr.File(label="⬇️ Download Production Package (ZIP)", visible=False)
                 
                 gr.Markdown("### 2. Unified Dubbing Timeline Board")
                 gr.Markdown("Double-click the 'Scene' column to assign Scene IDs to your lines directly, then click 'Save Timeline State' to persist changes.")
@@ -4955,6 +5142,8 @@ def create_ui():
         gen_recap_btn.click(service.run_prompter_analysis, [prompter_srt_table, recap_lang_sel], [prompter_table, prompter_status, recap_audio_out])
         export_prompts_txt.click(service.export_prompts_to_txt, [prompter_table], [prompter_status])
         export_prompts_json.click(service.export_prompts_to_json, [prompter_table], [prompter_status])
+        export_package_btn.click(service.export_production_package, [prompter_table], [export_package_file, prompter_status])
+
         # Multi-page Loaders (Strict Responsibility)
         # Quick TTS & Prosody Lab: Load only for reference or single-line context
         # Multi-page Loaders (Strict Responsibility)
