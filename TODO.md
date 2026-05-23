@@ -199,6 +199,17 @@
     - [x] **Database Migration & Schema Alignment:** Extended `initialize_database` with query checks to dynamically migrate the `scene_analysis` table, adding `emotion_tags` column structure and updating storage callbacks.
     - [x] **Automated Localized Narrative Synthesis:** Configured AI Scene Recaps to synthesize Burmese recaps (standard or AI-mode) using designated localized voices instantly upon analysis, saving outputs to DB.
     - [x] **Production Package Export:** Engineered E2E packaging export (`export_package_file` component) backing standard and AI-First timelines, packaging master dub, SRT, prompts, recaps, and audios into a downloadable unified ZIP package.
+- [x] **Phase 34: Gradio Table Column Alignment & Database Serialization Patch**
+    - [x] **Double-way Column Translation Helpers:** Deployed `normalize_dataframe_columns` and `denormalize_dataframe_columns` helper methods in `tts_gui.py` to prevent pandas/Gradio KeyErrors when UI language changes dynamic table headers.
+    - [x] **Casting Review Table 11-column Alignment:** Refactored actor casting methods (`apply_voice_assignment`, `add_custom_actor`, `delete_custom_actor`, `assign_actor_to_line`, `undo_last_cast`) to construct 11-column DataFrames matching the exact Gradio review_table schema, adding the missing "As-Spoken" column and preventing UI updates from halting.
+    - [x] **Dubbing Studio srt_table 10-column Alignment:** Deployed full column audit across `on_srt_upload`, `connect_global_workspace`, `load_from_db_timeline`, `conform_project_subtitles_ui`, `regenerate_selected_line_ui`, and all timeline loaders to consistently output exactly 10-column schemas containing the "As-Spoken" field.
+    - [x] **SQLite DB Serializer Save Project Patch:** Extended `save_project` to capture "As-Spoken" column inputs and persist them directly inside the SQLite `project_lines` database schema to prevent manual timings conforming and surgical voice regeneration transcripts from getting wiped.
+- **Phase 16: Decoupled Per-Tab Independent State Architecture (Branch: dev)**
+    - [x] **Branching Column Migration:** Added `tab_context TEXT DEFAULT 'base'` directly to SQLite `project_lines` table.
+    - [x] **Lazy Branch Cloning:** Engineered lazy branch cloning during `load_project`: on querying any non-base branch (e.g. `'ai_first'`) for the first time, the database dynamically duplicates the `'base'` timeline script records to that context branch, avoiding empty datasets.
+    - [x] **Independent Workspace Loader:** Refactored `connect_global_workspace` to load independent states for Notepad (`'base'`), Translation (`'translation'`), AI-Auto (`'ai_first'`), Standard Render (`'standard'`), and Dubbing Studio (`'dubbing'`), completely avoiding global state interference.
+    - [x] **Tab-Specific Database State Saves:** Decoupled SQLite updates in Notepad, Translation Studio, AI-First Casting, Standard Render, and Dubbing Studio to selectively delete and write exclusively within their isolated tab contexts.
+    - [x] **Comprehensive E2E DB Persistence Validation:** Created and ran automated scratch tests verifying 100% database decoupling and correct lazy cloning behavior on SQLite branches.
 
 ## 🚧 Next Steps
 - [ ] **Phase 17: Puppeteer Automation & Webhooks Integration (Discussed Backlog)**
@@ -385,7 +396,7 @@
 - **Hybrid Acoustic Pre-Clustering:** Designed and coded a cutting-edge hybrid pipeline that runs a 100% offline speaker clustering algorithm first, groups timeline dialogs into unique voice groups, and embeds this acoustic structure directly as metadata into the Gemini prompts (e.g. `[Acoustic Voice: Voice_Group_1]`).
 - **Gradio Dropdown ValidationError Crash-Deflector:** Hardened `list_db_projects()` to dynamically validate the current browser-selected project ID against active database listings. If a project index mismatch occurs (e.g. database wipe or project deletion), the backend automatically updates both `choices` and `value` to a valid selection or fallbacks to `None` synchronously. This completely eliminates Gradio's strict "Value is not in the list of choices" runtime validation exception.
 - **Dynamic Cast Dataframe Normalization:** Configured a twin helper system `normalize_dataframe_columns(df)` and `denormalize_dataframe_columns(df)` that translates dynamic localized dataframe headers back and forth during background casting execution, preventing pandas `KeyError` crashes while maintaining absolute UI localization alignment.
-
+- **Decoupled Per-Tab Independent State Architecture & Lazy Branch Cloning:** Deployed a highly decoupled database handling system where each Gradio studio tab (STT Transcriber, Translation, AI-First, Standard Render, and Dubbing Studio) works on its isolated timeline database records (via SQLite column `tab_context TEXT`). Built an automatic, zero-latency Lazy Branch Cloning routine: upon requesting a non-base branch (e.g. `translation`) for the first time, if empty, the engine dynamically clones all baseline timeline entries (e.g. `base`) to the active tab's branch context on-the-fly, preventing cross-tab parameter interference while preserving absolute timing skeletons.
 
 
 

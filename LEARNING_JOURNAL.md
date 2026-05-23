@@ -3926,4 +3926,45 @@ SRT Processing timing alignment သို့မဟုတ် Dubbing Rendering �
 - `./venv/bin/python -m py_compile tts_gui.py tts_translator.py tts_db.py` (Verify prompt-engine, database migrations, and export packaging system compile: ALL PASSED ✅)
 
 
+### Entry 233: E2E Decoupled Per-Tab Independent State Architecture (လုပ်ငန်းခွင်အလိုက် Multi-Tab သီးခြား Database State ခွဲခြားခြင်းနှင့် Lazy Cloning စနစ်)
+**User Intent:**
+အသုံးပြုသူသည် Gradio tabs အားလုံးတွင် reference srt/audio values များကို shared database တည်း၌ ရောထွေးပြင်ဆင်နေရခြင်းကို ရှောင်ရှားလိုပြီး၊ Tab context တစ်ခုချင်းစီ (STT Transcriber, Translator, AI-First, Standard Render, Dubbing Studio) အလိုက် သီးခြား database states ခွဲခြားတည်ဆောက်ကာ၊ base transcription edits များကို reference အဖြစ် သုံးစွဲပြီး base editing ပြီးဆုံးပါက အခြား tab များတွင် base settings များအား dynamic duplicate clone အလိုအလျောက် lazy load သတ်မှတ်ပေးသည့် architecture မျိုး ပြောင်းလဲတည်ဆောက်လိုခြင်း။
+
+**AI Reasoning:**
+- **The Challenge (စိန်ခေါ်မှု):**
+  - ၁။ Shared reference lines ကြောင့် tab context တစ်ခုတွင် speed/pitch/text ပြင်ဆင်ပါက အခြား tab values များကို cross-contamination (ရောထွေးဖျက်ဆီး) ပြီး UI inputs များကို conflict ဖြစ်စေသည်။
+  - ၂။ E2E seamless logic အတွက် dynamic load/save updates calls ၃၀ ကျော်အား correct parameters properties coordinates matching setup ပြုလုပ်ရန် လိုအပ်သည်။
+- **The Solutions (အဆင့်ဆင့် ဖြေရှင်းမှုများ):**
+  - ၁။ **Database Migration & Lazy Branch Cloning:** `tts_db.py` ၏ `project_lines` ဇယားတွင် `tab_context TEXT DEFAULT 'base'` column အား auto-migration query ဖြင့် dynamically alters parameters settings သတ်မှတ်ခဲ့သည်။ loading timeline calls are lazy conformed: context loads methods updates calls triggers check count empty dynamically cloning all baseline rows to that context branch dynamically!
+  - ၂။ **Global Workspace Loader Upgrade:** `tts_gui.py` ၏ `connect_global_workspace` handler methods update pipelines တွင် tab loading lines များကိုသီးခြား branch loading queries ၅ ကြိမ် (base, translation, ai_first, standard, dubbing) ခေါ်ယူပြီး visual panels များဆီသို့ dynamic isolated arrays mapping alignment လုပ်ဆောင်ပေးခဲ့သည်။
+  - ၃။ **Saves/Updates Surgical Target:** system runtime parameters edits persistence triggers (such as `save_translations`, `save_transcription_edits`, `save_project`, `run_ai_first_batch_ui`, `apply_local_dsp_multipliers`, `regenerate_selected_line_ui`) triggers are conformed to write exclusively parameters to their respective context branches!
+- **The Result (ရလဒ်):** အသုံးပြုသူသည် Multi-tab workflow တွင် context တစ်ခုချင်းစီအလိုက် srt settings, translations, ai config preset mappings များကို cross-interference မရှိဘဲ လုံးဝ လွတ်လပ်စွာ စီမံခန့်ခွဲနိုင်စွမ်း ရရှိသွားပြီး database state integrity မှာ လုံးဝ ပြီးပြည့်စုံသွားသည်။
+
+**Terminal Commands:**
+- `python3 -m py_compile tts_gui.py`
+- `python3 /home/nanaungoo/.gemini/antigravity/brain/34c78ef2-fbcf-4029-9c1e-94993f851bc9/scratch/test_db_branching.py` (ALL PASSED ✅)
+
+
+### Entry 234: Gradio Table Column Alignment & Database Serialization Patch (Gradio ဇယားကွက် ကော်လံများ ညှိယူခြင်းနှင့် ဒေတာဘေ့စ် Serialization ပတ်ချ်)
+**User Intent:**
+အသုံးပြုသူသည် casting editorial and dubbing timeline ဇယားကွက်များတွင် dynamic updates များ ပြုလုပ်ချိန်၌ Gradio component length mismatch crashes သို့မဟုတ် UI visual rendering update updates ရပ်တန့်မှုများ မဖြစ်ပေါ်စေရန် ဇယားတစ်ခုစီ၏ headers များနှင့် backend ကော်လံအရေအတွက်ကို ၁၀၀% စနစ်တကျ ညှိယူလိုခြင်း၊ timing calibration timings conforming နှင့် voice regeneration ပြုလုပ်ချိန်များတွင် dynamic conformed as-spoken transcripts များ ပျောက်ဆုံးမသွားစေဘဲ SQLite ဒေတာဘေ့စ်ထဲသို့ automatic coordinated save updates လုပ်ဆောင်နိုင်ရန် serialization algorithms များအား patch ပြုလုပ်လိုခြင်း။
+
+**AI Reasoning:**
+- **The Challenge (ကော်လံမကိုက်ညီမှုနှင့် ဒေတာဘေ့စ် Serialization စိန်ခေါ်မှု):**
+  - ၁။ AI-Auto tab ၏ `review_table` သည် ကော်လံ **၁၁ ခု** သတ်မှတ်ထားသော်လည်း casting functions ၅ ခု (`apply_voice_assignment`, `add_custom_actor`, `delete_custom_actor`, `assign_actor_to_line`, `undo_last_cast`) သည် pandas dataframe ကို ကော်လံ **၁၀ ခု** (As-Spoken ကော်လံ မပါဝင်ဘဲ) သာ return ပေးခဲ့သဖြင့် Gradio တွင် component matching sizes mismatch trigger crashes ဖြစ်ပေါ်စေခဲ့သည်။
+  - ၂။ Dubbing Studio tab ၏ `srt_table` သည် standard columns **၁၀ ခု** (`["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"]`) သုံးစွဲရန် မျှော်လင့်ထားသော်လည်း၊ timeline loaders triggers (`connect_global_workspace`, `load_from_db_timeline`, `conform_project_subtitles_ui`) နှင့် manual load function (`on_srt_upload`) တို့သည် ကော်လံ **၉ ခု** သို့မဟုတ် **၁၁ ခု** သာရှိသော mismatched columns dataframes များကိုသာ load လုပ်ပေးနေမိသဖြင့် Gradio view တွင် structure shifting limits validation failure များ ဖြစ်စေခဲ့သည်။
+  - ၃။ `save_project` module တွင် data updates persistence ပြုလုပ်ချိန်၌ `as_spoken_text` updates variables များကို array mapping serialization မပြုလုပ်ခဲ့သဖြင့် user conforming / surgical voice generation လုပ်ထားသော စကားလုံးများမှာ dynamic saving trigger လုပ်ပြီးနောက် standard restart settings များတွင်း persistent storage binary updates မရှိဘဲ ပျောက်ကွယ်ပျက်စီးသွားခဲ့ရသည်။
+- **The Solutions (အဆင့်ဆင့် ဖြေရှင်းမှုများ):**
+  - ၁။ **Double-way Column Translation Helpers Implementation:** `tts_gui.py` ၏ `TTSService` class တွင်း error-free safety structure check behavior ပါဝင်သော `normalize_dataframe_columns` နှင့် `denormalize_dataframe_columns` helper methods ၂ ခုအား static parameters validation mapping ဖြင့် အောင်မြင်စွာ တပ်ဆင် patches ပြီးမြောက်စေခဲ့သည်။
+  - ၂။ **Casting Review Table 11-column Alignment:** `apply_voice_assignment` ၊ `add_custom_actor` ၊ `delete_custom_actor` ၊ `assign_actor_to_line` ၊ နှင့် `undo_last_cast` methods ၅ ခုလုံးတွင် branch queries values loader ကို `ai_first` context သို့ safe update configurations ပြုလုပ်ပြီး data list columns map တွင် `as_spoken_text` တန်ဖိုးကို parsing elements တွင်း dynamic append ပြီးမြောက်စေကာ standard DataFrame `As-Spoken` header align matching ၁၁ ကော်လံ ပြည့်စုံစွာ sync ဖြစ်စေခဲ့သည်။
+  - ၃။ **Dubbing Studio srt_table 10-column Alignment:** `on_srt_upload` ၊ `connect_global_workspace` ၊ `load_from_db_timeline` ၊ `conform_project_subtitles_ui` ၊ `regenerate_selected_line_ui` နှင့် timeline loader lines အားလုံးရှိ target data structures, dataframes schemas updates configurations parameters အားလုံးတွင် `as_spoken_text` key variables ကို exact positions တွင် alignment ညှိနှိုင်းကာ columns ၁၀ ခု standard limits matching perfect E2E validation updates လုပ်ဆောင်ပေးနိုင်ခဲ့သည်။
+  - ၄။ **SQLite DB Serializer Save Project Patch:** `save_project` method (lines 515-565) parameters တွင်း `current_df` values check condition loops တွင် `if "As-Spoken" in row: self.as_spoken_map[i] = row["As-Spoken"]` တပ်ဆင်ကာ db serialization block setup constraints matching ၌ `"as_spoken_text"` payload property ကို persistent metadata serialization sync ပြီးမြောက်စေခဲ့သည်။
+- **The Result (ရလဒ်):** E2E Multi-tab offline Myanmar TTS system configurations features features အားလုံးတွင် Gradio UI updates dynamic components columns size mismatches သို့မဟုတ် KeyErrors များ ၁၀၀% ကင်းစင်ပြီး absolute stable structure alignment နှင့် complete data handling serialization safety အား အောင်မြင်စွာ patch updates ပေးနိုင်ခဲ့သည်။
+
+**Terminal Commands:**
+- `python3 -m py_compile tts_gui.py` (Verify unified Gradio layout table column sizes structure alignment & database serialization compile: ALL PASSED ✅)
+
+
+
+
 

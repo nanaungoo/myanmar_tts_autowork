@@ -56,6 +56,7 @@ class DatabaseManager:
                     scene_id INTEGER,
                     persona TEXT,
                     speed REAL DEFAULT 1.0,
+                    tab_context TEXT DEFAULT 'base',
                     FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE
                 )
             ''')
@@ -94,6 +95,12 @@ class DatabaseManager:
             
             try:
                 cursor.execute('ALTER TABLE project_lines ADD COLUMN as_spoken_text TEXT')
+            except sqlite3.OperationalError:
+                pass
+
+            # Migration: Add tab_context if it doesn't exist
+            try:
+                cursor.execute("ALTER TABLE project_lines ADD COLUMN tab_context TEXT DEFAULT 'base'")
             except sqlite3.OperationalError:
                 pass
 
@@ -279,27 +286,27 @@ class DatabaseManager:
             conn.commit()
             return cursor.lastrowid
 
-    def save_project_state(self, project_id: int, lines_data: List[dict]) -> None:
+    def save_project_state(self, project_id: int, lines_data: List[dict], tab_context: str = 'base') -> None:
         """
-        Save all lines for a project. 
+        Save all lines for a project and context. 
         lines_data: list of dicts matching project_lines schema
         """
         with self._get_connection() as conn:
             cursor = conn.cursor()
-            # Clear existing lines for this project
-            cursor.execute('DELETE FROM project_lines WHERE project_id = ?', (project_id,))
+            # Clear existing lines for this project and context
+            cursor.execute('DELETE FROM project_lines WHERE project_id = ? AND tab_context = ?', (project_id, tab_context))
             
             # Insert new lines
             for i, line in enumerate(lines_data):
                 cursor.execute('''
-                    INSERT INTO project_lines (project_id, line_index, start_sec, duration_sec, text, voice, pitch, volume, ref_audio, source_text, scene_id, persona, speed, as_spoken_text)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO project_lines (project_id, line_index, start_sec, duration_sec, text, voice, pitch, volume, ref_audio, source_text, scene_id, persona, speed, as_spoken_text, tab_context)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (
                     project_id, i, line.get('start_sec'), line.get('duration_sec'), 
                     line.get('text'), line.get('voice'), line.get('pitch', 0), line.get('volume', 1.0),
                     line.get('ref_audio', ""), line.get('source_text', line.get('text', "")),
                     line.get('scene_id', ""), line.get('persona', ""), line.get('speed', 1.0),
-                    line.get('as_spoken_text', "")
+                    line.get('as_spoken_text', ""), tab_context
                 ))
             
             cursor.execute('UPDATE projects SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', (project_id,))
@@ -372,18 +379,36 @@ class DatabaseManager:
             logger.error(f"❌ Failed to get scene analysis: {e}")
             return []
 
-    def load_project(self, project_id: int) -> Optional[dict]:
-        """Load project lines and metadata."""
+    def load_project(self, project_id: int, tab_context: str = 'base') -> Optional[dict]:
+        """Load project lines and metadata for a specific tab context."""
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute('SELECT name, source_file FROM projects WHERE id = ?', (project_id,))
             name_row = cursor.fetchone()
             if not name_row: return None
             
+            # Lazy branch cloning:
+            # If the context is not 'base', check if any lines exist for this context.
+            # If not, clone the 'base' rows to this context branch.
+            if tab_context != 'base':
+                cursor.execute('SELECT COUNT(*) FROM project_lines WHERE project_id = ? AND tab_context = ?', (project_id, tab_context))
+                count = cursor.fetchone()[0]
+                if count == 0:
+                    cursor.execute('SELECT COUNT(*) FROM project_lines WHERE project_id = ? AND tab_context = \'base\'', (project_id,))
+                    base_count = cursor.fetchone()[0]
+                    if base_count > 0:
+                        logger.info(f"🌿 Lazily cloning base project branch to context '{tab_context}' for project {project_id}")
+                        cursor.execute('''
+                            INSERT INTO project_lines (project_id, line_index, start_sec, duration_sec, text, voice, pitch, volume, ref_audio, source_text, scene_id, persona, speed, as_spoken_text, tab_context)
+                            SELECT project_id, line_index, start_sec, duration_sec, text, voice, pitch, volume, ref_audio, source_text, scene_id, persona, speed, as_spoken_text, ?
+                            FROM project_lines WHERE project_id = ? AND tab_context = 'base'
+                        ''', (tab_context, project_id))
+                        conn.commit()
+
             cursor.execute('''
                 SELECT line_index, start_sec, duration_sec, text, voice, pitch, volume, ref_audio, source_text, scene_id, persona, speed, as_spoken_text
-                FROM project_lines WHERE project_id = ? ORDER BY line_index ASC
-            ''', (project_id,))
+                FROM project_lines WHERE project_id = ? AND tab_context = ? ORDER BY line_index ASC
+            ''', (project_id, tab_context))
             lines = cursor.fetchall()
             
             return {

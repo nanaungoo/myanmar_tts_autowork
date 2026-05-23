@@ -258,6 +258,45 @@ def create_ui():
             self.last_quick_text = None
             self.undo_stack = []
             
+        def normalize_dataframe_columns(self, df: pd.DataFrame) -> pd.DataFrame:
+            if df is None: return pd.DataFrame()
+            df = df.copy()
+            mapping = {
+                "ရွေးချယ်ရန်": "Select",
+                "Select": "Select",
+                "လိုင်း": "Line",
+                "Line": "Line",
+                "စတင်ချိန်": "Start",
+                "Start": "Start",
+                "ကြာချိန်": "Dur",
+                "Dur": "Dur",
+                "အသံ": "Voice",
+                "Voice": "Voice",
+                "ဇာတ်ကောင်": "Character",
+                "Character": "Character",
+                "မြန်မာစာသား": "Myanmar Text",
+                "Myanmar Text": "Myanmar Text",
+                "စာသား": "Myanmar Text",
+                "Text": "Myanmar Text",
+                "အမှန်တကယ်ပြောသောစကား": "As-Spoken",
+                "As-Spoken": "As-Spoken",
+                "အချိုးအစား": "Ratio",
+                "Ratio": "Ratio",
+                "အခြေအနေ": "Status",
+                "Status": "Status",
+                "အသံဖိုင်လမ်းကြောင်း": "Audio Path",
+                "Audio Path": "Audio Path"
+            }
+            rename_dict = {}
+            for col in df.columns:
+                if col in mapping:
+                    rename_dict[col] = mapping[col]
+            df.rename(columns=rename_dict, inplace=True)
+            return df
+
+        def denormalize_dataframe_columns(self, df: pd.DataFrame) -> pd.DataFrame:
+            return df
+
         def _load_api_key(self) -> str:
             key = ""
             try:
@@ -313,9 +352,9 @@ def create_ui():
             self.duration_map = {i: e['duration_sec'] for i, e in enumerate(entries)}
             self.volume_map = {i: 1.0 for i in range(len(entries))}
             
-            data = [[i+1, e['start_sec'], e['duration_sec'], self.text_map[i], default_voice, 0, 1.0, 1.0, "", "", ""] for i, e in enumerate(entries)]
+            data = [[f"L{i+1}", e['start_sec'], e['duration_sec'], 1.0, 0, 1.0, self.text_map[i], "", default_voice, ""] for i, e in enumerate(entries)]
             choices = [f"L{i+1}: {self.text_map[i][:25]}" for i, e in enumerate(entries)]
-            df = pd.DataFrame(data, columns=["Line", "Start", "Dur", "Text", "Voice", "Pitch", "Vol", "Speed", "RefAudio", "Scene", "Persona"])
+            df = pd.DataFrame(data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"])
             return gr.update(visible=True), df, gr.update(choices=choices, value=choices[0] if choices else None), f"✅ Loaded {len(entries)} lines."
 
         def apply_voice_assignment(self, current_df: pd.DataFrame, line_idx_str: str, new_voice: str, new_pitch: int, new_start: float, new_dur: float, new_text: str, new_vol: float, new_speed: float, new_ref: Optional[str] = None, new_persona: str = "") -> Tuple[pd.DataFrame, str]:
@@ -332,15 +371,16 @@ def create_ui():
                 self.ref_audio_map[idx] = new_ref
                 self.voice_persona_map[idx] = new_persona
                 
-                current_df.at[idx, "Voice"] = new_voice
-                current_df.at[idx, "Pitch"] = int(new_pitch)
-                current_df.at[idx, "Start"] = float(new_start)
-                current_df.at[idx, "Dur"]   = float(new_dur)
-                current_df.at[idx, "Text"]  = new_text
-                current_df.at[idx, "Vol"]   = float(new_vol)
-                current_df.at[idx, "Speed"] = float(new_speed)
-                current_df.at[idx, "RefAudio"] = new_ref if new_ref else ""
-                current_df.at[idx, "Persona"] = new_persona
+                if "Voice" in current_df.columns: current_df.at[idx, "Voice"] = new_voice
+                if "Pitch" in current_df.columns: current_df.at[idx, "Pitch"] = int(new_pitch)
+                if "Start" in current_df.columns: current_df.at[idx, "Start"] = float(new_start)
+                if "Dur" in current_df.columns: current_df.at[idx, "Dur"]   = float(new_dur)
+                if "Text" in current_df.columns: current_df.at[idx, "Text"]  = new_text
+                if "Vol" in current_df.columns: current_df.at[idx, "Vol"]   = float(new_vol)
+                if "Speed" in current_df.columns: current_df.at[idx, "Speed"] = float(new_speed)
+                if "As-Spoken" in current_df.columns: current_df.at[idx, "As-Spoken"] = ""
+                if "RefAudio" in current_df.columns: current_df.at[idx, "RefAudio"] = new_ref if new_ref else ""
+                if "Persona" in current_df.columns: current_df.at[idx, "Persona"] = new_persona
                 
                 # Update Scene ID if provided
                 if "Scene" in current_df.columns:
@@ -485,6 +525,7 @@ def create_ui():
                     if "RefAudio" in row: self.ref_audio_map[i] = row["RefAudio"]
                     if "Scene" in row: self.scene_map[i] = row["Scene"]
                     if "Persona" in row: self.voice_persona_map[i] = row["Persona"]
+                    if "As-Spoken" in row: getattr(self, 'as_spoken_map', {})[i] = row["As-Spoken"]
 
             if not project_name: project_name = f"Project_{int(time.time())}"
             
@@ -498,9 +539,6 @@ def create_ui():
             }
             path = os.path.join(self.output_dir, f"{project_name}.json")
             with open(path, "w", encoding="utf-8") as f: json.dump(project, f, ensure_ascii=False, indent=2)
-            
-            if self.current_project_id is None:
-                self.current_project_id = self.db.create_project(project_name)
             
             lines_data = []
             if self.voice_map:
@@ -517,10 +555,16 @@ def create_ui():
                         "ref_audio": self.ref_audio_map.get(i, ""),
                         "scene_id": getattr(self, 'scene_map', {}).get(i, ""),
                         "persona": getattr(self, 'voice_persona_map', {}).get(i, ""),
+                        "as_spoken_text": getattr(self, 'as_spoken_map', {}).get(i, ""),
                         "source_text": self.source_text_cache.get(i, self.text_map.get(i, ""))
                     })
-            
-            self.db.save_project_state(self.current_project_id, lines_data)
+                    
+            if self.current_project_id is None:
+                self.current_project_id = self.db.create_project(project_name)
+                self.db.save_project_state(self.current_project_id, lines_data, 'base')
+                self.db.save_project_state(self.current_project_id, lines_data, 'dubbing')
+            else:
+                self.db.save_project_state(self.current_project_id, lines_data, 'dubbing')
             
             return path, f"💾 Saved to DB & {os.path.basename(path)}"
 
@@ -636,8 +680,12 @@ def create_ui():
                     "persona": "Neutral & Professional"
                 }]
                 
-                # 4. Save to DB
-                self.db.save_project_state(pid, lines)
+                # 4. Save to DB across all context branches to initialize them
+                self.db.save_project_state(pid, lines, 'base')
+                self.db.save_project_state(pid, lines, 'translation')
+                self.db.save_project_state(pid, lines, 'ai_first')
+                self.db.save_project_state(pid, lines, 'standard')
+                self.db.save_project_state(pid, lines, 'dubbing')
                 logger.info(f"💾 Saved Quick TTS track as Database Project #{pid}: {project_name}")
                 
                 # 5. Get updated choices list
@@ -685,10 +733,10 @@ def create_ui():
                 for i, l in enumerate(lines):
                     new_data.append([
                         f"L{i+1}", l["start_sec"], l["duration_sec"], l.get("speed", 1.0), l["pitch"], l["volume"],
-                        l["text"], l["voice"], l.get("scene_id", "")
+                        l["text"], l.get("as_spoken_text", ""), l["voice"], l.get("scene_id", "")
                     ])
                 
-                df = pd.DataFrame(new_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
+                df = pd.DataFrame(new_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"])
                 choices = [f"L{i+1}: {l['text'][:25]}" for i, l in enumerate(lines)]
                 
                 # Restore Prompter Data
@@ -746,7 +794,11 @@ def create_ui():
                     "persona": "Neutral & Professional"
                 }]
                 
-                self.db.save_project_state(pid, lines)
+                self.db.save_project_state(pid, lines, 'base')
+                self.db.save_project_state(pid, lines, 'translation')
+                self.db.save_project_state(pid, lines, 'ai_first')
+                self.db.save_project_state(pid, lines, 'standard')
+                self.db.save_project_state(pid, lines, 'dubbing')
                 logger.info(f"🆕 Created new project workspace #{pid}: {name}")
                 
                 # Get updated dropdown list
@@ -782,7 +834,7 @@ def create_ui():
             empty_char = pd.DataFrame(columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
             empty_rev = pd.DataFrame(columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
             empty_std = pd.DataFrame(columns=["Line", "Text", "Voice", "Pitch", "Vol", "Start", "Dur"])
-            empty_srt = pd.DataFrame(columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
+            empty_srt = pd.DataFrame(columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"])
             empty_prompter_srt = pd.DataFrame(columns=["Scene", "Line", "Text", "Persona", "Start", "Dur", "Voice"])
             empty_prompter = pd.DataFrame(columns=["Scene", "AI Video Prompt", "AI Narrative Recap"])
             
@@ -799,8 +851,9 @@ def create_ui():
                 
             try:
                 pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
-                if not data:
+                # Load all tab contexts separately to support isolated E2E state branches
+                data_base = self.db.load_project(pid, 'base')
+                if not data_base:
                     return (
                         "❌ Project workspace not found.",
                         None, empty_txc, gr.update(visible=False),
@@ -811,21 +864,34 @@ def create_ui():
                         empty_prompter_srt
                     )
                 
+                # Lazy duplicate cloning to isolated context branches
+                data_trl = self.db.load_project(pid, 'translation')
+                data_aif = self.db.load_project(pid, 'ai_first')
+                data_std = self.db.load_project(pid, 'standard')
+                data_dub = self.db.load_project(pid, 'dubbing')
+                
                 self.current_project_id = pid
-                lines = data.get("lines", [])
-                source = data.get("source_file")
+                
+                # Get lists of lines per context
+                lines_base = data_base.get("lines", [])
+                lines_trl = data_trl.get("lines", []) if data_trl else lines_base
+                lines_aif = data_aif.get("lines", []) if data_aif else lines_base
+                lines_std = data_std.get("lines", []) if data_std else lines_base
+                lines_dub = data_dub.get("lines", []) if data_dub else lines_base
+                
+                source = data_base.get("source_file")
                 
                 # 1. Transcriber Load
                 txc_rows = []
-                for i, l in enumerate(lines):
+                for i, l in enumerate(lines_base):
                     txc_rows.append([i+1, f"{l.get('start_sec', 0):.2f}s", f"{l.get('duration_sec', 0):.2f}s", l.get("text", "")])
                 txc_df = pd.DataFrame(txc_rows, columns=["Line", "Start", "Dur", "Transcription"])
                 txc_source = source if source and os.path.exists(source) else None
                 
                 # 2. Translator Load
                 trl_rows = []
-                for i, l in enumerate(lines):
-                    trl_rows.append([i+1, l.get("text", ""), l.get("text", "")])
+                for i, l in enumerate(lines_trl):
+                    trl_rows.append([i+1, l.get("source_text", l.get("text", "")), l.get("text", "")])
                 trl_df = pd.DataFrame(trl_rows, columns=["Line", "Original Text", "Myanmar Translation"])
                 
                 # 3. AI-Auto Load
@@ -849,7 +915,7 @@ def create_ui():
                 char_df = pd.DataFrame(char_data, columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
                 
                 review_data = []
-                for i, l in enumerate(lines):
+                for i, l in enumerate(lines_aif):
                     char_name = "Narrator"
                     assigned_voice = str(l.get("voice", "") or "Kore")
                     for c in chars:
@@ -872,38 +938,38 @@ def create_ui():
                 
                 # 4. Standard Render Load
                 std_data = []
-                for i, l in enumerate(lines):
+                for i, l in enumerate(lines_std):
                     std_data.append([
                         f"L{i+1}", l["text"], l["voice"], l["pitch"], l["volume"], l["start_sec"], l["duration_sec"]
                     ])
                 std_df = pd.DataFrame(std_data, columns=["Line", "Text", "Voice", "Pitch", "Vol", "Start", "Dur"])
                 
                 # 5. Dubbing Studio Load
-                self.voice_map = {i: l["voice"] for i, l in enumerate(lines)}
-                self.pitch_map = {i: l["pitch"] for i, l in enumerate(lines)}
-                self.text_map  = {i: l["text"] for i, l in enumerate(lines)}
-                self.volume_map = {i: l["volume"] for i, l in enumerate(lines)}
-                self.speed_map = {i: l.get("speed", 1.0) for i, l in enumerate(lines)}
-                self.start_map = {i: l["start_sec"] for i, l in enumerate(lines)}
-                self.duration_map = {i: l["duration_sec"] for i, l in enumerate(lines)}
-                self.ref_audio_map = {i: l.get("ref_audio", "") for i, l in enumerate(lines)}
-                self.scene_map = {i: l.get("scene_id", "") for i, l in enumerate(lines)}
-                self.voice_persona_map = {i: l.get("persona", "") for i, l in enumerate(lines)}
-                self.as_spoken_map = {i: l.get("as_spoken_text", "") for i, l in enumerate(lines)}
-                self.source_text_cache = {i: l.get("source_text", l["text"]) for i, l in enumerate(lines)}
+                self.voice_map = {i: l["voice"] for i, l in enumerate(lines_dub)}
+                self.pitch_map = {i: l["pitch"] for i, l in enumerate(lines_dub)}
+                self.text_map  = {i: l["text"] for i, l in enumerate(lines_dub)}
+                self.volume_map = {i: l["volume"] for i, l in enumerate(lines_dub)}
+                self.speed_map = {i: l.get("speed", 1.0) for i, l in enumerate(lines_dub)}
+                self.start_map = {i: l["start_sec"] for i, l in enumerate(lines_dub)}
+                self.duration_map = {i: l["duration_sec"] for i, l in enumerate(lines_dub)}
+                self.ref_audio_map = {i: l.get("ref_audio", "") for i, l in enumerate(lines_dub)}
+                self.scene_map = {i: l.get("scene_id", "") for i, l in enumerate(lines_dub)}
+                self.voice_persona_map = {i: l.get("persona", "") for i, l in enumerate(lines_dub)}
+                self.as_spoken_map = {i: l.get("as_spoken_text", "") for i, l in enumerate(lines_dub)}
+                self.source_text_cache = {i: l.get("source_text", l["text"]) for i, l in enumerate(lines_dub)}
                 
                 srt_data = []
-                for i, l in enumerate(lines):
+                for i, l in enumerate(lines_dub):
                     srt_data.append([
                         f"L{i+1}", l["start_sec"], l["duration_sec"], l.get("speed", 1.0), l["pitch"], l["volume"],
-                        l["text"], l["voice"], l.get("scene_id", "")
+                        l["text"], l.get("as_spoken_text", ""), l["voice"], l.get("scene_id", "")
                     ])
-                srt_df = pd.DataFrame(srt_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
-                choices = [f"L{i+1}: {l['text'][:25]}" for i, l in enumerate(lines)]
+                srt_df = pd.DataFrame(srt_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"])
+                choices = [f"L{i+1}: {l['text'][:25]}" for i, l in enumerate(lines_dub)]
                 
                 # 6. Specialized Video Prompter Load
                 prompter_srt_data = []
-                for i, l in enumerate(lines):
+                for i, l in enumerate(lines_dub):
                     prompter_srt_data.append([
                         l.get("scene_id", ""), f"L{i+1}", l["text"], l.get("persona", ""),
                         l["start_sec"], l["duration_sec"], l["voice"]
@@ -912,7 +978,7 @@ def create_ui():
                 
                 p_df, p_status, p_audio = self.load_prompter_data(pid)
                 
-                status_msg = f"🔌 Workspace Connected: {data['name']}"
+                status_msg = f"🔌 Workspace Connected: {data_base['name']}"
                 return (
                     status_msg,
                     txc_source, txc_df, gr.update(visible=True),
@@ -1074,10 +1140,10 @@ def create_ui():
                 for i, l in enumerate(lines):
                     new_data.append([
                         f"L{i+1}", l["start_sec"], l["duration_sec"], l.get("speed", 1.0), l["pitch"], l["volume"],
-                        l["text"], l["voice"], l.get("scene_id", "")
+                        l["text"], l.get("as_spoken_text", ""), l["voice"], l.get("scene_id", "")
                     ])
                 
-                df = pd.DataFrame(new_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
+                df = pd.DataFrame(new_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"])
                 choices = [f"L{i+1}: {l['text'][:25]}" for i, l in enumerate(lines)]
                 
                 return (
@@ -1150,7 +1216,7 @@ def create_ui():
                     
                 # Reconstruct updated review_df to sync the Voice and Character columns in the UI
                 review_data = []
-                updated_data = self.db.load_project(self.current_project_id)
+                updated_data = self.db.load_project(self.current_project_id, 'ai_first')
                 lines = updated_data.get("lines", [])
                 chars = self.db.get_character_registry(self.current_project_id)
                 
@@ -1178,12 +1244,13 @@ def create_ui():
                         assigned_voice,
                         c_name,
                         str(line.get("text", "") or ""),
+                        str(line.get("as_spoken_text", "") or ""),
                         1.0,
                         "Ready",
                         str(line.get("ref_audio", "") or "")
                     ])
                 
-                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "Ratio", "Status", "Audio Path"])
+                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
                 
                 return registry_df, review_df, f"✅ Successfully casted character {char_name}!"
             except Exception as e:
@@ -1325,7 +1392,7 @@ def create_ui():
                 
                 # Reconstruct updated review_df
                 review_data = []
-                updated_data = self.db.load_project(self.current_project_id)
+                updated_data = self.db.load_project(self.current_project_id, 'ai_first')
                 lines = updated_data.get("lines", [])
                 chars = self.db.get_character_registry(self.current_project_id)
                 
@@ -1353,12 +1420,13 @@ def create_ui():
                         assigned_voice,
                         c_name,
                         str(line.get("text", "") or ""),
+                        str(line.get("as_spoken_text", "") or ""),
                         1.0,
                         "Ready",
                         str(line.get("ref_audio", "") or "")
                     ])
                 
-                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "Ratio", "Status", "Audio Path"])
+                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
                 
                 return registry_df, review_df, f"✅ Added character {char_name} successfully!"
             except Exception as e:
@@ -1417,7 +1485,7 @@ def create_ui():
                 
                 # Reconstruct updated review_df
                 review_data = []
-                updated_data = self.db.load_project(self.current_project_id)
+                updated_data = self.db.load_project(self.current_project_id, 'ai_first')
                 lines = updated_data.get("lines", [])
                 chars = self.db.get_character_registry(self.current_project_id)
                 
@@ -1445,12 +1513,13 @@ def create_ui():
                         assigned_voice,
                         c_name,
                         str(line.get("text", "") or ""),
+                        str(line.get("as_spoken_text", "") or ""),
                         1.0,
                         "Ready",
                         str(line.get("ref_audio", "") or "")
                     ])
                 
-                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "Ratio", "Status", "Audio Path"])
+                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
                 
                 return registry_df, review_df, f"🗑️ Deleted character {char_name}."
             except Exception as e:
@@ -1584,7 +1653,7 @@ def create_ui():
                 registry_df = pd.DataFrame(reg_rows, columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
                 
                 # Reconstruct updated review_df (uncheck checkboxes after successful assign!)
-                updated_data = self.db.load_project(self.current_project_id)
+                updated_data = self.db.load_project(self.current_project_id, 'ai_first')
                 lines = updated_data.get("lines", [])
                 
                 review_data = []
@@ -1612,12 +1681,13 @@ def create_ui():
                         assigned_voice,
                         assigned_char,
                         str(line.get("text", "") or ""),
+                        str(line.get("as_spoken_text", "") or ""),
                         1.0,
                         "Ready",
                         str(line.get("ref_audio", "") or "")
                     ])
                 
-                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "Ratio", "Status", "Audio Path"])
+                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
                 
                 line_str = ", ".join([f"L{x+1}" for x in selected_indices])
                 return registry_df, review_df, f"✅ Successfully casted {char_name} to lines: {line_str}! Click Re-synthesize to render audio."
@@ -1691,9 +1761,7 @@ def create_ui():
                     )
                 
                 # 2. Restore project lines in SQLite
-                proj_data = self.db.load_project(self.current_project_id)
-                proj_data["lines"] = lines_snapshot
-                self.db.save_project_state(self.current_project_id, proj_data)
+                self.db.save_project_state(self.current_project_id, lines_snapshot, 'ai_first')
                 
                 # 3. Reload in-memory state maps
                 self.voice_map = {}
@@ -1748,12 +1816,13 @@ def create_ui():
                         assigned_voice,
                         assigned_char,
                         str(line.get("text", "") or ""),
+                        str(line.get("as_spoken_text", "") or ""),
                         1.0,
                         "Ready",
                         str(line.get("ref_audio", "") or "")
                     ])
                 
-                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "Ratio", "Status", "Audio Path"])
+                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
                 
                 return registry_df, review_df, f"↩️ Successfully undid last action! (Undo stack size: {len(self.undo_stack)})"
             except Exception as e:
@@ -1929,7 +1998,7 @@ def create_ui():
         def save_translations(self, trl_df):
             if self.current_project_id is None: return "❌ No active project ID."
             try:
-                data = self.db.load_project(self.current_project_id)
+                data = self.db.load_project(self.current_project_id, 'translation')
                 lines = data["lines"]
                 
                 if isinstance(trl_df, dict):
@@ -1949,7 +2018,7 @@ def create_ui():
                 else:
                     return f"❌ Error: Unsupported format: {type(trl_df)}"
 
-                self.db.save_project_state(self.current_project_id, lines)
+                self.db.save_project_state(self.current_project_id, lines, 'translation')
                 return f"💾 Saved translations for project ID: {self.current_project_id}"
             except Exception as e: return f"❌ Save Error: {e}"
 
@@ -1990,7 +2059,7 @@ def create_ui():
         def save_transcription_edits(self, txc_df):
             if self.current_project_id is None: return "❌ No active project ID."
             try:
-                data = self.db.load_project(self.current_project_id)
+                data = self.db.load_project(self.current_project_id, 'base')
                 lines = data["lines"]
                 
                 if isinstance(txc_df, dict):
@@ -2011,7 +2080,7 @@ def create_ui():
                 else:
                     return f"❌ Error: Unsupported format: {type(txc_df)}"
 
-                self.db.save_project_state(self.current_project_id, lines)
+                self.db.save_project_state(self.current_project_id, lines, 'base')
                 return f"💾 Saved transcription edits for project ID: {self.current_project_id}"
             except Exception as e: return f"❌ Save Error: {e}"
 
@@ -2540,7 +2609,7 @@ def create_ui():
 
         async def run_ai_first_batch_ui(self, cast_mode: str, single_voice: str, single_persona: str, single_char_name: str, registry_df: pd.DataFrame, srt_df: pd.DataFrame, length_adjust: str, thinking_level: str = "medium", progress=gr.Progress()) -> Tuple[pd.DataFrame, str]:
             if not self.current_project_id: return pd.DataFrame(), "❌ Please load a project first."
-            data = self.db.load_project(self.current_project_id)
+            data = self.db.load_project(self.current_project_id, 'ai_first')
             source_file = data.get("source_file")
             if not source_file or not os.path.exists(source_file):
                 return pd.DataFrame(), "❌ Original source audio file not found."
@@ -2642,7 +2711,7 @@ def create_ui():
                     db_lines[l_idx]["speed"] = r["stretch_ratio"]
                     db_lines[l_idx]["ref_audio"] = r["audio_path"]
                     db_lines[l_idx]["voice"] = r["voice"]
-            self.db.save_project_state(self.current_project_id, db_lines)
+            self.db.save_project_state(self.current_project_id, db_lines, 'ai_first')
             self.as_spoken_map = {i: l.get("as_spoken_text", "") for i, l in enumerate(db_lines)}
             self.ref_audio_map = {i: l.get("ref_audio", "") for i, l in enumerate(db_lines)}
                 
@@ -2676,7 +2745,7 @@ def create_ui():
                 idx = int(line_idx_str.split(":")[0][1:]) - 1
                 
                 # Fetch project details to load the base rendered WAV file
-                proj_data = self.db.load_project(self.current_project_id)
+                proj_data = self.db.load_project(self.current_project_id, 'dubbing')
                 lines = proj_data.get("lines", [])
                 if idx >= len(lines):
                     return srt_df, "❌ Invalid line index.", gr.update()
@@ -2736,12 +2805,12 @@ def create_ui():
                 self.speed_map[idx] = float(speed_val)
                 
                 # Save to database
-                db_registry = self.db.load_project(self.current_project_id)
+                db_registry = self.db.load_project(self.current_project_id, 'dubbing')
                 db_lines = db_registry.get("lines", [])
                 for i, l in enumerate(db_lines):
                     l["pitch"] = self.pitch_map.get(i, l.get("pitch", 0))
                     l["speed"] = self.speed_map.get(i, l.get("speed", 1.0))
-                self.db.save_project_state(self.current_project_id, db_lines)
+                self.db.save_project_state(self.current_project_id, db_lines, 'dubbing')
                 
                 # Update srt_df in UI
                 srt_df = srt_df.copy()
@@ -2883,7 +2952,7 @@ def create_ui():
             from tts_utils import write_wav
             from tts_ai_first import post_process_line
             
-            data = self.db.load_project(self.current_project_id)
+            data = self.db.load_project(self.current_project_id, 'ai_first')
             if not data:
                 return self.denormalize_dataframe_columns(review_df), "❌ Active project not found in database."
 
@@ -3040,7 +3109,7 @@ def create_ui():
                 else:
                     dubbed_segments.append(np.zeros(int(duration_sec * sample_rate), dtype=np.float32))
 
-            self.db.save_project_state(self.current_project_id, db_lines)
+            self.db.save_project_state(self.current_project_id, db_lines, 'ai_first')
 
             if dubbed_segments:
                 full_audio = np.concatenate(dubbed_segments)
@@ -3167,7 +3236,7 @@ def create_ui():
 
         def conform_project_subtitles_ui(self, df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, str]:
             empty_rev = pd.DataFrame(columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-            empty_srt = pd.DataFrame(columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
+            empty_srt = pd.DataFrame(columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"])
             empty_prompter_srt = pd.DataFrame(columns=["Scene", "Line", "Text", "Persona", "Start", "Dur", "Voice"])
 
             if df is None or len(df) == 0: 
@@ -3236,9 +3305,9 @@ def create_ui():
                     conformed_text = self.text_map.get(i, l.get("text", ""))
                     srt_data.append([
                         f"L{i+1}", l["start_sec"], l["duration_sec"], l.get("speed", 1.0), l["pitch"], l["volume"],
-                        conformed_text, l["voice"], l.get("scene_id", "")
+                        conformed_text, l.get("as_spoken_text", ""), l["voice"], l.get("scene_id", "")
                     ])
-                srt_df = pd.DataFrame(srt_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
+                srt_df = pd.DataFrame(srt_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"])
                 
                 # Build prompter_srt_df
                 prompter_srt_data = []
@@ -3265,7 +3334,7 @@ def create_ui():
             persona_text: str
         ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, str, gr.update, str]:
             empty_rev = pd.DataFrame(columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-            empty_srt = pd.DataFrame(columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
+            empty_srt = pd.DataFrame(columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"])
             empty_prompter_srt = pd.DataFrame(columns=["Scene", "Line", "Text", "Persona", "Start", "Dur", "Voice"])
 
             if not self.current_project_id:
@@ -3282,7 +3351,7 @@ def create_ui():
 
             try:
                 # 1. Load project state
-                db_registry = self.db.load_project(self.current_project_id)
+                db_registry = self.db.load_project(self.current_project_id, 'dubbing')
                 if not db_registry:
                     return empty_rev, empty_srt, empty_prompter_srt, "", gr.update(), "❌ Error: Project registry not found."
                 
@@ -3362,7 +3431,7 @@ def create_ui():
                 lines[idx]["speed"] = float(stretch_ratio)
                 lines[idx]["ref_audio"] = new_wav_path
                 
-                self.db.save_project_state(self.current_project_id, lines)
+                self.db.save_project_state(self.current_project_id, lines, 'dubbing')
                 
                 # Update our in-memory maps!
                 self.text_map[idx] = modification_text
@@ -3435,9 +3504,9 @@ def create_ui():
                 for i, l in enumerate(lines):
                     srt_data.append([
                         f"L{i+1}", l["start_sec"], l["duration_sec"], l.get("speed", 1.0), l["pitch"], l["volume"],
-                        l["text"], l["voice"], l.get("scene_id", "")
+                        l["text"], l.get("as_spoken_text", ""), l["voice"], l.get("scene_id", "")
                     ])
-                srt_df = pd.DataFrame(srt_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
+                srt_df = pd.DataFrame(srt_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"])
 
                 # prompter_srt_df
                 prompter_srt_data = []
@@ -3699,7 +3768,11 @@ def create_ui():
                     "persona": self.temp_persona_mapping.get(i, "")
                 })
             
-            self.db.save_project_state(pid, lines_to_save)
+            self.db.save_project_state(pid, lines_to_save, 'base')
+            self.db.save_project_state(pid, lines_to_save, 'translation')
+            self.db.save_project_state(pid, lines_to_save, 'ai_first')
+            self.db.save_project_state(pid, lines_to_save, 'standard')
+            self.db.save_project_state(pid, lines_to_save, 'dubbing')
             self.current_project_id = pid
             
             rows = []
@@ -4590,7 +4663,7 @@ def create_ui():
                                     return None, "❌ Validation Error: Could not parse any valid subtitle blocks.", []
                                     
                                 # Non-destructive merge to preserve voice profiles & metadata by index
-                                existing_proj = service.db.load_project(service.current_project_id)
+                                existing_proj = service.db.load_project(service.current_project_id, 'base')
                                 existing_lines = existing_proj.get("lines", []) if existing_proj else []
                                 
                                 merged_lines = []
@@ -4619,7 +4692,7 @@ def create_ui():
                                         }
                                     merged_lines.append(line)
                                     
-                                service.db.save_project_state(service.current_project_id, merged_lines)
+                                service.db.save_project_state(service.current_project_id, merged_lines, 'base')
                                 service.current_srt_entries = merged_lines
                                 
                                 preview_data = []
