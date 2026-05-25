@@ -4342,3 +4342,77 @@ SRT Processing timing alignment သို့မဟုတ် Dubbing Rendering �
 - `python3 -m py_compile tts_gui.py` (Verify E2E synthesis autoplay logic: ALL PASSED ✅)
 
 
+---
+
+### Entry 256: Batch-Cast Multi-Line Selection Display ပြင်ဆင်ခြင်း
+**User Intent:**
+Checkbox များဖြင့် Review Table မှ lines အများကြီး ရွေးချယ်သော်လည်း "Selected SRT Line" textbox တွင် line တစ်ကြောင်းသာ ပြနေသောကြောင့် ပြင်ဆင်ပေးရန် တောင်းဆိုခြင်း။
+
+**AI Reasoning:**
+- **Root Cause (အမြစ်ပြဿနာ):** `review_table.select` event သည် mouse ဖြင့် row တစ်ခုကိုသာ click လုပ်သည့်အခါ fire ဖြစ်သည်။ Checkbox `Select` column တွင် tick လုပ်သည့်အခါ ၎င်း event မ fire ဖြစ်ဘဲ `selected_line_txt` ပြောင်းလဲခြင်း မရှိပါ။
+- **The Fix:** `review_table.change` event အသစ်ထည့်သွင်းပြီး `update_selected_lines_display` function ဖြင့် `Select` column ရှိ checked rows အားလုံးကို scan လုပ်ကာ `"L1, L3, L7  (3 lines selected)"` ပုံစံဖြင့် display ပြောင်းလဲပေးသည်။
+- **The Result:** Backend `assign_actor_to_line` သည် checkboxes ကို မှန်ကန်စွာ handle လုပ်ပြီးသားဖြစ်ပြီး display-only gap ကိုသာ ပြင်ဆင်ပေးခြင်း ဖြစ်သည်။
+
+**Terminal Commands:**
+- `python3 -m py_compile tts_gui.py` ✅
+
+---
+
+### Entry 257: AI Discovered Actors Proposal — Inline Voice Audition & Quick Apply ထည့်သွင်းခြင်း
+**User Intent:**
+AI Discovered Actors Proposal popup အတွင်းမှာပင် Google AI Voice Audition နှင့် Quick Cast button များ ထည့်သွင်းပေးရန် တောင်းဆိုခြင်း။
+
+**AI Reasoning:**
+- **The Design Decision (ဒီဇိုင်း ဆုံးဖြတ်ချက်):** Proposal popup ကို ပိတ်မည်မဟုတ်ဘဲ ထဲတွင်းမှ တိုက်ရိုက် voice preview နားဆင်ပြီး row's Suggested Voice ကို ချက်ချင်း inject လုပ်နိုင်ရန် self-contained audition panel ဖန်တီးခဲ့သည်။
+- **Components Added:** `proposal_btn_aoede/kore/puck/charon/fenrir` (5 buttons), `proposal_audition_voice` (State), `proposal_selected_row` (Number hidden), `proposal_audition_player` (Audio), `proposal_audition_status` (Markdown), `proposal_apply_voice_btn` (Button)。
+- **The Flow:** Row click → `ai_proposal_table.select` → `proposal_selected_row` update → Voice button click → play preview via `service.play_audition_voice_ui` → `proposal_apply_voice_btn` click → `apply_voice_to_proposal_row` → proposal table cell update ပြုလုပ်သည်။
+- **State Isolation:** `proposal_audition_voice` သည် main section ရှိ `current_audition_voice` နှင့် သီးသန့် ဖြစ်ပြီး interference မဖြစ်ပါ။
+
+**Terminal Commands:**
+- `python3 -m py_compile tts_gui.py` ✅
+
+---
+
+### Entry 258: Review & Edit Board ကို Step 2 သို့ ရွှေ့ပြောင်းခြင်း
+**User Intent:**
+AI Discovered Actors Proposal ပြီးနောက် Review & Edit Board ကို ချက်ချင်းပြပေးရန် တောင်းဆိုခြင်း။
+
+**AI Reasoning:**
+- **The UX Problem:** Registration ပြီးနောက် cast assignments တွေ ဆင်းကြည့်ရန် page ကို scroll အောက်သို့ ချရသဖြင့် workflow ကို နှောင့်ယှက်သည်။
+- **The Solution:** `review_table`၊ `selected_line_txt`၊ `assign_actor_line_btn`၊ `undo_cast_btn`၊ `re_render_btn`၊ `conform_auto_btn` blocks အားလုံးကို `ai_proposal_popup` ၏ အောက်မှ ချက်ချင်း Step 2 အဖြစ် ရွှေ့ပြောင်းပေးသည်။
+- **Renumbering:** Casted Actor Registry → Step 3, Automated Pipeline → Step 4 ဟု ပြောင်းလဲသတ်မှတ်ခဲ့သည်။
+- **Key Result:** Register ပြီးသည်နှင့် user သည် scroll မလုပ်ဘဲ review board ကို ချက်ချင်း မြင်ရသည်။
+
+**Terminal Commands:**
+- `python3 -m py_compile tts_gui.py` ✅
+
+---
+
+### Entry 259: Quick-Cast Actor Radio Buttons ထည့်သွင်းခြင်း
+**User Intent:**
+Step 2 Review Board တွင် Casted Actor Registry မှ characters များကို Radio button ဖြင့် ပြပေးပြီး လွယ်ကူစွာ ရွေးချယ်နိုင်ရန် တောင်းဆိုခြင်း။
+
+**AI Reasoning:**
+- **The Problem:** `cast_actor_name` ကို set လုပ်ရန် Step 3 registry table ကို scroll ဆင်းကာ row click လုပ်ရသဖြင့် batch-cast workflow ကို နှောင့်ယှက်သည်။
+- **The Solution:** `actor_radio = gr.Radio(choices=[], interactive=True)` ကို Step 2 Group ၏ ထိပ်တွင် ထည့်သွင်းပေးပြီး — `character_registry_table.change` → `refresh_actor_radio` → choices auto-sync, `actor_radio.change` → `on_actor_radio_select` → `cast_actor_name` update ဖြင့် ချိတ်ဆက်သည်။
+- **Label Format:** `"♀ Aria  [Aoede 🤖]"` — gender icon + name + voice ပါဝင်ပြီး `on_actor_radio_select` တွင် name ကို strip ထုတ်ပေးသည်။
+- **All `queue=False`:** Radio select နှင့် registry sync နှစ်ခုလုံး instant ဖြစ်သည်။
+
+**Terminal Commands:**
+- `python3 -m py_compile tts_gui.py` ✅
+
+---
+
+### Entry 260: Tab Order ကို Production Pipeline အတိုင်း ပြန်စီစဉ်ခြင်း
+**User Intent:**
+Working style အတိုင်း tab order ကို ပြန်လည် စီစဉ်ပေးရန် တောင်းဆိုခြင်း။
+
+**AI Reasoning:**
+- **The Problem:** Tab များသည် development history order အတိုင်း ရောနှောနေပြီး linear production workflow မဟုတ်ဘဲ ဖြစ်နေသည်: STT → AI-Auto → Standard → Studio → Video → SRT (end မှာ) ဆိုသောကြောင့် subtitle timing ပြင်ရန် tab 8 အထိ ဆင်းရသည်။
+- **Pipeline Order (**လုပ်ငန်းစဉ် အစဉ်):** Transcriber → Translator → **SRT Processing** → AI-Auto → Standard Render → Dubbing Studio → Video Prompter → Video Processing → Audio Processing → **Voice & Persona Test** → Quick TTS → Multi-Lingual → Prosody Lab → System
+- **Key Moves:** SRT Processing: position 8 → 3 (subtitle timing ကို dubbing မလုပ်မီ ပြင်ဆင်ရမည်), Voice & Persona Test: position 13 → 10 (Quick TTS မလုပ်မီ voice audition ပြုလုပ်ရမည်)
+- **Implementation:** Python script ဖြင့် tab blocks အားလုံး၏ line boundaries ကို တွက်ချက်ကာ in-place reorder ပြုလုပ်ခဲ့သည်။ File length မပြောင်းဘဲ tab order ကိုသာ ပြောင်းလဲသည်။
+
+**Terminal Commands:**
+- `python3 -m py_compile tts_gui.py` ✅
+
