@@ -1370,11 +1370,11 @@ def create_ui():
                 msg
             )
 
-        def add_custom_actor(self, registry_df: pd.DataFrame, char_name: str, gender: str, voice: str, preset: str, custom_prompt: str) -> Tuple[pd.DataFrame, pd.DataFrame, str]:
+        def add_custom_actor(self, registry_df: pd.DataFrame, char_name: str, gender: str, voice: str, preset: str, custom_prompt: str) -> Tuple[pd.DataFrame, pd.DataFrame, str, gr.update]:
             if registry_df is None:
                 registry_df = pd.DataFrame(columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
             if not self.current_project_id or not char_name:
-                return registry_df, pd.DataFrame(), "❌ Actor name must not be empty. Please load a project first."
+                return registry_df, pd.DataFrame(), "❌ Actor name must not be empty. Please load a project first.", gr.update()
             try:
                 self.push_undo_snapshot()
                 persona = custom_prompt if preset == "Custom Prompt" else preset
@@ -1428,9 +1428,12 @@ def create_ui():
                 
                 review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
                 
-                return registry_df, review_df, f"✅ Added character {char_name} successfully!"
+                clean_voice = voice.split(" ")[0].strip()
+                new_placeholder = f"Type name for {clean_voice} character here..."
+                return registry_df, review_df, f"✅ Added character {char_name} successfully!", gr.update(value="", placeholder=new_placeholder)
             except Exception as e:
-                return registry_df, pd.DataFrame(), f"❌ Failed to add character: {e}"
+                return registry_df, pd.DataFrame(), f"❌ Failed to add character: {e}", gr.update()
+
 
         def delete_custom_actor(self, registry_df: pd.DataFrame, char_name: str) -> Tuple[pd.DataFrame, pd.DataFrame, str]:
             if registry_df is None:
@@ -2339,17 +2342,19 @@ def create_ui():
                 logger.error(f"Failed to compile master audio on the fly: {e}")
             return None
 
-        def export_production_package(self, prompter_df: pd.DataFrame) -> Tuple[gr.update, str]:
+        async def export_production_package(self, prompter_df: pd.DataFrame, progress=gr.Progress()) -> Tuple[gr.update, str]:
             """Generates a structured ZIP archive containing dubbed audio, subtitles, video prompts, and narrative recaps."""
             if self.current_project_id is None:
                 return gr.update(visible=False), "❌ Please load a project first."
             
+            progress(0.1, desc="⚡ Initiating production package packaging...")
             try:
                 dubbed_audio_path = self.find_dubbed_audio()
                 if not dubbed_audio_path or not os.path.exists(dubbed_audio_path):
-                    logger.info("🎬 dubbed_audio.wav not found on disk. Compiling on the fly...")
+                    progress(0.3, desc="🎬 Compiling and mixing master dubbed audio track on the fly...")
                     dubbed_audio_path = self.compile_master_audio_on_the_fly(self.current_project_id)
                 
+                progress(0.5, desc="🗄️ Loading timeline details from SQLite database...")
                 project_data = self.db.load_project(self.current_project_id)
                 if not project_data:
                     return gr.update(visible=False), "❌ Project data not found."
@@ -2357,11 +2362,13 @@ def create_ui():
                 export_temp_dir = os.path.join(self.output_dir, f"export_temp_{self.current_project_id}")
                 os.makedirs(export_temp_dir, exist_ok=True)
                 
+                progress(0.6, desc="📄 Exporting SRT subtitles...")
                 from tts_utils import write_srt
                 srt_temp_path = os.path.join(export_temp_dir, "myanmar_subtitles.srt")
                 lines_list = [{"start_sec": float(l["start_sec"]), "duration_sec": float(l["duration_sec"]), "text": l["text"]} for l in project_data["lines"]]
                 write_srt(lines_list, srt_temp_path)
                 
+                progress(0.7, desc="📄 Exporting AI Video Prompts...")
                 prompts_temp_path = os.path.join(export_temp_dir, "video_prompts.txt")
                 prompts_data = self.db.get_project_analysis(self.current_project_id)
                 prompt_lines = []
@@ -2375,6 +2382,7 @@ def create_ui():
                 with open(prompts_temp_path, "w", encoding="utf-8") as f:
                     f.write("\n".join(prompt_lines))
                 
+                progress(0.8, desc="📄 Exporting AI Narrative Recaps...")
                 recap_temp_path = os.path.join(export_temp_dir, "myanmar_recap.txt")
                 recap_lines = []
                 for p in prompts_data:
@@ -2385,6 +2393,7 @@ def create_ui():
                 with open(recap_temp_path, "w", encoding="utf-8") as f:
                     f.write("\n".join(recap_lines))
                 
+                progress(0.9, desc="📦 Building production ZIP package archive...")
                 import zipfile
                 zip_name = f"production_package_proj_{self.current_project_id}.zip"
                 zip_path = os.path.join(self.output_dir, zip_name)
@@ -2403,6 +2412,7 @@ def create_ui():
                 try: os.rmdir(export_temp_dir)
                 except: pass
                 
+                progress(1.0, desc="🎉 Export Successful!")
                 return gr.update(value=zip_path, visible=True), f"🎉 Export Successful! Package contains dubbed audio, subtitles, video prompts, and narrative recaps."
             except Exception as e:
                 logger.error(f"Failed to export production package: {e}")
@@ -2459,35 +2469,38 @@ def create_ui():
                 return "❌ Delete failed."
             except Exception as e: return f"❌ Error: {e}"
 
-        # ── Phase 8 & 10: AI-First Handlers ──
-        async def scan_actors_ai_first(self, srt_df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, str]:
-            """Scans source audio for actors and populates the Character Registry table."""
-            if not self.current_project_id: return pd.DataFrame(), pd.DataFrame(), "❌ Please load a project first."
+        async def scan_actors_ai_first(self, srt_df: pd.DataFrame, progress=gr.Progress()) -> Tuple[pd.DataFrame, gr.update, str]:
+            """Scans source audio for actors and returns proposed characters dataframe."""
+            if not self.current_project_id: return pd.DataFrame(), gr.update(), "❌ Please load a project first."
+            progress(0.1, desc="🗄️ Loading project source details from SQLite...")
             data = self.db.load_project(self.current_project_id)
             source_file = data.get("source_file")
             if not source_file or not os.path.exists(source_file):
-                return pd.DataFrame(), pd.DataFrame(), "❌ Original source audio file not found."
+                return pd.DataFrame(), gr.update(), "❌ Original source audio file not found."
             
             # Use the existing analyze_speakers logic
+            progress(0.2, desc="⚡ Resolving translation credentials...")
             from tts_translator import AITranslator
             config = self.get_ai_config("gemini", scope="translation")
             api_key = self._load_api_key()
-            if not api_key: return pd.DataFrame(), pd.DataFrame(), "❌ Gemini API Key not found."
+            if not api_key: return pd.DataFrame(), gr.update(), "❌ Gemini API Key not found."
             
+            progress(0.3, desc="📝 Formatting script segments for character casting...")
             script_lines = []
             if srt_df is not None and not srt_df.empty:
                 text_col = "Text" if "Text" in srt_df.columns else ("Myanmar Text" if "Myanmar Text" in srt_df.columns else srt_df.columns[3] if len(srt_df.columns) > 3 else "")
                 for i, row in srt_df.iterrows():
                     script_lines.append({"line_index": i, "text": row.get(text_col, "")})
             else:
-                # Direct database fallback! Robust against unpopulated Transcriber UI tabs!
                 for l in data.get("lines", []):
                     script_lines.append({"line_index": l.get("line_index", 0), "text": l.get("text", "")})
             
+            progress(0.4, desc="🎙️ Uploading script audio to Gemini Files API & mapping speaking characters... (Approx. 15-20s)")
             analyzer = AITranslator(api_key=api_key, rate_config=config, db=self.db)
             result, status = await analyzer.analyze_speakers(source_file, script_lines=script_lines)
-            if not result: return pd.DataFrame(), pd.DataFrame(), f"❌ Scan Failed: {status}"
+            if not result: return pd.DataFrame(), gr.update(), f"❌ Scan Failed: {status}"
             
+            progress(0.8, desc="🧠 Restructuring proposed character voice mappings...")
             profiles = result.get("profiles", result) if isinstance(result, dict) else result
             mapping = result.get("mapping", {}) if isinstance(result, dict) else {}
             
@@ -2523,7 +2536,7 @@ def create_ui():
             male_idx = 0
             generic_idx = 0
 
-            registry_data = []
+            proposal_data = []
             for i, p in enumerate(profiles):
                 detected_gender = str(p.get("gender", "Unknown")).strip().capitalize()
                 
@@ -2541,85 +2554,113 @@ def create_ui():
                 spk_name = p.get("name", f"Actor_{i+1}")
                 spk_line_ids = speaker_to_line_indices.get(spk_name, [])
                 
-                # Add to DB registry
-                self.db.upsert_character(
-                    project_id=self.current_project_id,
-                    character_name=spk_name,
-                    gender=p.get("gender", "Unknown"),
-                    voice_name=voice,
-                    persona=p.get("persona", ""),
-                    line_ids=spk_line_ids
-                )
-                
-                # Update project_lines voice in SQLite for these line IDs
-                try:
-                    with self.db._get_connection() as conn:
-                        cursor = conn.cursor()
-                        for idx in spk_line_ids:
-                            cursor.execute('''
-                                UPDATE project_lines
-                                SET voice = ?, persona = ?
-                                WHERE project_id = ? AND line_index = ?
-                            ''', (voice, p.get("persona", ""), self.current_project_id, idx))
-                        conn.commit()
-                except Exception as db_err:
-                    from tts_logger import logger
-                    logger.error(f"Failed to update project lines with scanned voices: {db_err}")
-                
-                # Update in-memory state
-                for idx in spk_line_ids:
-                    self.voice_map[idx] = voice
-                    self.voice_persona_map[idx] = p.get("persona", "")
-                
-                registry_data.append([
+                proposal_data.append([
                     spk_name, 
                     p.get("gender", "Unknown"), 
                     voice, 
                     p.get("persona", ""), 
-                    int(len(spk_line_ids))
+                    json.dumps(spk_line_ids)
                 ])
                 
-            df = pd.DataFrame(registry_data, columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
+            df = pd.DataFrame(proposal_data, columns=["Name", "Gender", "Suggested Voice", "Persona", "Line Indices"])
+            return df, gr.update(visible=True), f"✅ Discovered {len(profiles)} proposed actors! Review them in the board below before registering."
+
+        def register_proposed_actors_ui(self, proposal_df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, gr.update, str]:
+            """Registers all proposed actors from the interactive board and auto-maps them to the timeline."""
+            if not self.current_project_id: return pd.DataFrame(), pd.DataFrame(), gr.update(), "❌ No active project loaded."
+            if proposal_df is None or proposal_df.empty: return pd.DataFrame(), pd.DataFrame(), gr.update(), "❌ Proposal board is empty."
             
-            # Reconstruct updated review_df to sync the Voice and Character columns in the UI
-            review_data = []
-            updated_data = self.db.load_project(self.current_project_id)
-            lines = updated_data.get("lines", [])
-            chars = self.db.get_character_registry(self.current_project_id)
-            
-            for idx, line in enumerate(lines):
-                char_name = "Narrator"
-                assigned_voice = str(line.get("voice", "") or "Kore")
+            try:
+                # 1. Register each proposed character to SQLite
+                for _, row in proposal_df.iterrows():
+                    name = str(row.get("Name", "")).strip()
+                    gender = str(row.get("Gender", "Unknown")).strip()
+                    voice = str(row.get("Suggested Voice", "Kore")).strip()
+                    persona = str(row.get("Persona", "")).strip()
+                    line_ids_str = str(row.get("Line Indices", "[]")).strip()
+                    
+                    try:
+                        line_ids = json.loads(line_ids_str)
+                    except Exception:
+                        line_ids = []
+                    
+                    self.db.upsert_character(
+                        project_id=self.current_project_id,
+                        character_name=name,
+                        gender=gender,
+                        voice_name=voice,
+                        persona=persona,
+                        line_ids=line_ids
+                    )
+                    
+                    # 2. Update timeline project_lines voice in SQLite for these line IDs
+                    with self.db._get_connection() as conn:
+                        cursor = conn.cursor()
+                        for idx in line_ids:
+                            cursor.execute('''
+                                UPDATE project_lines
+                                SET voice = ?, persona = ?
+                                WHERE project_id = ? AND line_index = ?
+                            ''', (voice, persona, self.current_project_id, idx))
+                        conn.commit()
+                        
+                    # Update in-memory state
+                    for idx in line_ids:
+                        self.voice_map[idx] = voice
+                        self.voice_persona_map[idx] = persona
+                
+                # 3. Reload current character registry
+                chars = self.db.get_character_registry(self.current_project_id)
+                registry_data = []
                 for c in chars:
                     c_line_ids = c.get("line_ids", [])
                     if isinstance(c_line_ids, str):
-                        try:
-                            c_line_ids = json.loads(c_line_ids)
-                        except Exception:
-                            c_line_ids = []
-                    c_line_ids = c_line_ids or []
-                    if idx in c_line_ids:
-                        char_name = str(c.get("character_name", "Narrator") or "Narrator")
-                        assigned_voice = str(c.get("voice_name", "Kore") or "Kore")
-                        break
+                        try: c_line_ids = json.loads(c_line_ids)
+                        except Exception: c_line_ids = []
+                    registry_data.append([
+                        c.get("character_name", ""),
+                        c.get("gender", ""),
+                        c.get("voice_name", ""),
+                        c.get("persona", ""),
+                        int(len(c_line_ids or []))
+                    ])
+                registry_df = pd.DataFrame(registry_data, columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
                 
-                review_data.append([
-                    False,
-                    f"L{idx+1}",
-                    float(line.get("start_sec", 0.0) or 0.0),
-                    float(line.get("duration_sec", 0.0) or 0.0),
-                    assigned_voice,
-                    char_name,
-                    str(line.get("text", "") or ""),
-                    str(line.get("as_spoken_text", "") or ""),
-                    1.0,
-                    "Ready",
-                    str(line.get("ref_audio", "") or "")
-                ])
-            
-            review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-            
-            return df, review_df, f"✅ Scanned {len(profiles)} actors."
+                # 4. Reload updated timeline board
+                updated_data = self.db.load_project(self.current_project_id)
+                lines = updated_data.get("lines", [])
+                review_data = []
+                for idx, line in enumerate(lines):
+                    char_name = "Narrator"
+                    assigned_voice = str(line.get("voice", "") or "Kore")
+                    for c in chars:
+                        c_line_ids = c.get("line_ids", [])
+                        if isinstance(c_line_ids, str):
+                            try: c_line_ids = json.loads(c_line_ids)
+                            except Exception: c_line_ids = []
+                        c_line_ids = c_line_ids or []
+                        if idx in c_line_ids:
+                            char_name = str(c.get("character_name", "Narrator") or "Narrator")
+                            assigned_voice = str(c.get("voice_name", "Kore") or "Kore")
+                            break
+                    review_data.append([
+                        False,
+                        f"L{idx+1}",
+                        float(line.get("start_sec", 0.0) or 0.0),
+                        float(line.get("duration_sec", 0.0) or 0.0),
+                        assigned_voice,
+                        char_name,
+                        str(line.get("text", "") or ""),
+                        str(line.get("as_spoken_text", "") or ""),
+                        1.0,
+                        "Ready",
+                        str(line.get("ref_audio", "") or "")
+                    ])
+                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
+                
+                return registry_df, review_df, gr.update(visible=False), f"✅ Successfully registered {len(proposal_df)} characters and mapped all dialogue lines!"
+            except Exception as e:
+                return pd.DataFrame(), pd.DataFrame(), gr.update(), f"❌ Registration Error: {str(e)}"
 
         async def run_ai_first_batch_ui(self, cast_mode: str, single_voice: str, single_persona: str, single_char_name: str, registry_df: pd.DataFrame, srt_df: pd.DataFrame, length_adjust: str, thinking_level: str = "medium", progress=gr.Progress()) -> Tuple[pd.DataFrame, str]:
             if not self.current_project_id: return pd.DataFrame(), "❌ Please load a project first."
@@ -2747,7 +2788,68 @@ def create_ui():
                 
             df = pd.DataFrame(rows, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
             return df, f"✅ AI-First Batch Complete! Audio saved to: {dubbed_path}"
+
+        async def play_audition_voice_ui(self, voice_name: str) -> Tuple[Any, str]:
+            """Swift background synthesis of a standard Burmese greeting for auditioning."""
+            import hashlib
+            from tts_logger import logger
             
+            clean_voice = voice_name.split(" ")[0].strip()
+            cache_path = os.path.join(self.output_dir, "audition", f"audition_{clean_voice.lower()}.wav")
+            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+            
+            greetings = {
+                "aoede": "မင်္ဂလာပါ၊ ကျွန်မက Aoede ပါ။ သင့်ရဲ့ ဇာတ်ကောင်နေရာမှာ စိတ်လှုပ်ရှားစရာ ကောင်းအောင် ပြောပေးပါရစေ။",
+                "kore": "မင်္ဂလာပါ၊ ကျွန်မက Kore ပါ။ သင့်ရဲ့ ဇာတ်ကောင်နေရာမှာ ကြည်လင်ပြတ်သားစွာ ပြောပေးပါရစေ။",
+                "puck": "မင်္ဂလာပါ၊ ကျွန်တော်က Puck ပါ။ သင့်ရဲ့ ဇာတ်ကောင်နေရာမှာ တက်ကြွလန်းဆန်းစွာ ပြောပေးပါရစေ။",
+                "charon": "မင်္ဂလာပါ၊ ကျွန်တော်က Charon ပါ။ သင့်ရဲ့ ဇာတ်ကောင်နေရာမှာ တည်ငြိမ်လေးနက်စွာ ပြောပေးပါရစေ။",
+                "fenrir": "မင်္ဂလာပါ၊ ကျွန်တော်က Fenrir ပါ။ သင့်ရဲ့ ဇာတ်ကောင်နေရာမှာ အားကောင်းမောင်းသန် ပြောပေးပါရစေ။"
+            }
+            
+            text = greetings.get(clean_voice.lower(), "မင်္ဂလာပါ၊ ကျွန်တော်တို့စတင်ကြစို့။")
+            
+            if os.path.exists(cache_path):
+                logger.info(f"🔊 Playing cached audition clip for {clean_voice} from {cache_path}")
+                return gr.update(value=cache_path, visible=True), f"🔊 Playing cached audition clip for {clean_voice}."
+                
+            try:
+                api_key = self._load_api_key()
+                if not api_key:
+                    return gr.update(visible=False), "❌ Gemini API Key not found. Please enter key in Settings or override in Translator."
+                    
+                from tts_gemini import synthesize_gemini
+                waveform, sr, _ = await synthesize_gemini(
+                    text=text,
+                    script="myanmar",
+                    voice=clean_voice,
+                    style="cinematic",
+                    ai_config={"api_key": api_key}
+                )
+                
+                if waveform is not None and sr > 0:
+                    from tts_utils import write_wav
+                    write_wav(cache_path, waveform, sr)
+                    logger.info(f"🔊 Successfully generated new audition clip for {clean_voice} and cached it.")
+                    return gr.update(value=cache_path, visible=True), f"🔊 Synthesized and playing {clean_voice} audition clip."
+                else:
+                    return gr.update(visible=False), f"❌ Failed to synthesize preview for {clean_voice}."
+            except Exception as e:
+                logger.error(f"Failed to play audition voice: {e}")
+                return gr.update(visible=False), f"❌ Audition failed: {e}"
+
+        def quick_cast_prep_ui(self, audition_voice: str) -> Tuple[Any, Any, Any, Any]:
+            """Prepares the character registration form reactively based on audition choice."""
+            clean_voice = audition_voice.split(" ")[0].strip()
+            female_voices = ["Aoede", "Kore"]
+            gender = "Female" if clean_voice in female_voices else "Male"
+            cinematic_voice_fullname = f"{clean_voice} 🤖"
+            return (
+                gr.update(visible=True),
+                gr.update(value=cinematic_voice_fullname),
+                gr.update(value=gender),
+                gr.update(value="", placeholder=f"Type name for {clean_voice} character here...")
+            )
+
         def apply_vocal_multipliers_ui(self, srt_df: pd.DataFrame, line_idx_str: str, pitch_val: int, speed_val: float) -> Tuple[pd.DataFrame, str, gr.update]:
             """Applies time stretching and pitch shifting locally offline via Librosa and NumPy."""
             if not self.current_project_id:
@@ -4001,28 +4103,60 @@ def create_ui():
                         t_load_btn = gr.Button("🗄️ Load to Studio", variant="primary", scale=1)
                 gr.Markdown("### 🎤 Audio/Video → SRT Generator")
 
-                # --- COBALT WEB MEDIA INGESTION ACCORDION (TRANSCRIBER) ---
-                with gr.Accordion("🌐 အင်တာနက်မှ ဗီဒီယို/အသံ တိုက်ရိုက်ရယူရန် (Download from Web Link)", open=False):
-                    gr.Markdown("YouTube, TikTok, Facebook, Twitter, SoundCloud စသည့် လင့်ခ်များမှ ဗီဒီယို သို့မဟုတ် အသံဖိုင်များကို တိုက်ရိုက် ဒေါင်းလုဒ်လုပ်ကာ Ingest ပြုလုပ်နိုင်ပါသည်။")
-                    with gr.Row():
-                        cobalt_url_input = gr.Textbox(
-                            label="🌐 ဗီဒီယို / အသံ လင့်ခ် (Video / Audio Link)", 
-                            placeholder="https://www.youtube.com/watch?v=..."
-                        )
-                        cobalt_api_setting = gr.Textbox(
-                            label="Cobalt Service API Node", 
-                            value="https://api.dl.woof.monster", 
-                            placeholder="https://api.dl.woof.monster",
-                            info="Local Docker သို့မဟုတ် Public Cobalt server ကို သတ်မှတ်ပါ"
-                        )
-                    with gr.Row():
-                        cobalt_media_type = gr.Radio(
-                            choices=[("အသံသီးသန့် (WAV)", "audio"), ("ဗီဒီယို (MP4)", "video")], 
-                            value="audio", 
-                            label="ဒေါင်းလုဒ် ရယူမည့် အမျိုးအစား (Download Type)"
-                        )
-                        cobalt_download_btn = gr.Button("📥 လင့်ခ်မှ တိုက်ရိုက်ဒေါင်းလုဒ်လုပ်မည် (Ingest Web Media)", variant="secondary")
-                    cobalt_download_status = gr.Markdown("Ready to ingest.")
+                with gr.Row():
+                    with gr.Column(scale=2):
+                        with gr.Group():
+                            txc_file = gr.File(label="Upload Media (MP4, MKV, WAV, MP3)", file_types=[".mp4", ".mkv", ".wav", ".mp3", ".m4a"])
+                            cobalt_toggle_btn = gr.Button("🌐 Import Media from Web Link (YouTube/TikTok/etc.)", variant="secondary")
+                            
+                            with gr.Group(visible=False) as cobalt_popup:
+                                gr.Markdown("### 📥 Import Media from Web Link")
+                                gr.Markdown("YouTube, TikTok, Facebook, Twitter, SoundCloud စသည့် လင့်ခ်များမှ ဗီဒီယို သို့မဟုတ် အသံဖိုင်များကို တိုက်ရိုက် ဒေါင်းလုဒ်လုပ်ကာ Ingest ပြုလုပ်နိုင်ပါသည်။")
+                                with gr.Row():
+                                    cobalt_url_input = gr.Textbox(
+                                        label="🌐 ဗီဒီယို / အသံ လင့်ခ် (Video / Audio Link)", 
+                                        placeholder="https://www.youtube.com/watch?v=..."
+                                    )
+                                    cobalt_api_setting = gr.Textbox(
+                                        label="Cobalt Service API Node", 
+                                        value="https://api.dl.woof.monster", 
+                                        placeholder="https://api.dl.woof.monster",
+                                        info="Local Docker သို့မဟုတ် Public Cobalt server ကို သတ်မှတ်ပါ"
+                                    )
+                                with gr.Row():
+                                    cobalt_media_type = gr.Radio(
+                                        choices=[("အသံသီးသန့် (WAV)", "audio"), ("ဗီဒီယို (MP4)", "video")], 
+                                        value="audio", 
+                                        label="ဒေါင်းလုဒ် ရယူမည့် အမျိုးအစား (Download Type)"
+                                    )
+                                    with gr.Row():
+                                        cobalt_download_btn = gr.Button("📥 Ingest Web Media", variant="primary")
+                                        close_cobalt_btn = gr.Button("❌ Close Ingestor", variant="secondary")
+                                cobalt_download_status = gr.Markdown("Ready to ingest.")
+
+                    with gr.Column(scale=1):
+                        with gr.Group():
+                            gr.Markdown("#### ⚙️ Ingestion & STT Configuration")
+                            txc_lang = gr.Dropdown(
+                                label="Source Language",
+                                choices=[("English (en)", "en"), ("Chinese (cn)", "cn"), ("French (fr)", "fr")],
+                                value="en"
+                            )
+                            txc_engine = gr.Radio(["vosk"], value="vosk", label="STT Engine Strategy")
+                            
+                            with gr.Accordion("⚙️ Advanced Segmentation Settings", open=False):
+                                txc_gap_threshold = gr.Slider(
+                                    minimum=0.3, maximum=3.0, value=0.8, step=0.1,
+                                    label="Silence Gap Threshold (seconds)",
+                                    info="Splits sentences when silence exceeds this duration."
+                                )
+                                txc_max_words = gr.Slider(
+                                    minimum=5, maximum=50, value=15, step=1,
+                                    label="Max Words per Segment",
+                                    info="Forces a split when a segment reaches this length."
+                                )
+                            txc_btn = gr.Button("🎤 START TRANSCRIPTION", variant="primary")
+                            txc_status = gr.Markdown("Upload a file and click Start.")
 
                 def ingest_via_cobalt(url, api_node, media_type, progress=gr.Progress()):
                     try:
@@ -4053,39 +4187,31 @@ def create_ui():
                     except Exception as e:
                         return None, f"### ❌ Client Execution Error!\nDetails: {str(e)}"
 
-                with gr.Row():
-                    txc_file = gr.File(label="Upload Media (MP4, MKV, WAV, MP3)", file_types=[".mp4", ".mkv", ".wav", ".mp3", ".m4a"])
-                    with gr.Column():
-                        txc_lang = gr.Dropdown(
-                            label="Source Language",
-                            choices=[("English (en)", "en"), ("Chinese (cn)", "cn"), ("French (fr)", "fr")],
-                            value="en"
-                        )
-                        txc_engine = gr.Radio(["vosk"], value="vosk", label="STT Engine (Whisper: coming soon)")
-                        with gr.Accordion("⚙️ Advanced Segmentation Settings", open=False):
-                            txc_gap_threshold = gr.Slider(
-                                minimum=0.3, maximum=3.0, value=0.8, step=0.1,
-                                label="Silence Gap Threshold (seconds)",
-                                info="Splits sentences when silence exceeds this duration."
-                            )
-                            txc_max_words = gr.Slider(
-                                minimum=5, maximum=50, value=15, step=1,
-                                label="Max Words per Segment",
-                                info="Forces a split when a segment reaches this length."
-                            )
-                        txc_btn = gr.Button("🎤 START TRANSCRIPTION", variant="primary")
-                txc_status = gr.Markdown("Upload a file and click Start.")
-
                 cobalt_download_btn.click(
                     fn=ingest_via_cobalt,
                     inputs=[cobalt_url_input, cobalt_api_setting, cobalt_media_type],
                     outputs=[txc_file, cobalt_download_status]
                 )
                 
+                # Bind cobalt_popup toggle buttons
+                cobalt_toggle_btn.click(
+                    lambda: gr.update(visible=True),
+                    None,
+                    [cobalt_popup],
+                    queue=False
+                )
+                close_cobalt_btn.click(
+                    lambda: gr.update(visible=False),
+                    None,
+                    [cobalt_popup],
+                    queue=False
+                )
+                
                 txc_area = gr.Column(visible=True)
                 with txc_area:
-                    txc_table = gr.Dataframe(headers=["Line", "Start", "Dur", "Transcription"], interactive=True)
-                    txc_save_btn = gr.Button("💾 Save Edits to DB", variant="secondary")
+                    with gr.Group():
+                        txc_table = gr.Dataframe(headers=["Line", "Start", "Dur", "Transcription"], interactive=True)
+                        txc_save_btn = gr.Button("💾 Save Edits to DB", variant="secondary")
 
             with gr.Tab("🌍 Translator (ဘာသာပြန်စတူဒီယို)"):
                 gr.Markdown("### 🌍 English → Myanmar Neural Translation\nLoad a project to translate all lines at once using Gemini AI.")
@@ -4097,400 +4223,35 @@ def create_ui():
                 
                 trl_area = gr.Column(visible=False)
                 with trl_area:
-                    with gr.Row():
-                        trl_gemini_key = gr.Textbox(label="Gemini API Key", placeholder="Enter key to override .env...", type="password", scale=3)
-                        enable_multimodal_context = gr.Checkbox(label="🌉 Enable Multimodal Tone Alignment", value=True, scale=2, info="Feeds original WAV voice clips to Gemini to align translating tone and emotions.")
-                        bulk_translate_btn = gr.Button("🌍 BULK TRANSLATE ALL", variant="primary", scale=2)
-                    with gr.Accordion("🤖 Translation AI Instructions", open=False):
-                        trl_prompt = gr.Textbox(
-                            label="System Prompt Instructions",
-                            lines=4,
-                            value=service.get_ai_config("gemini", scope="translation").get("system_prompt", ""),
-                            placeholder="Rules for the translator..."
-                        )
+                    with gr.Group():
+                        gr.Markdown("#### 🧠 Neural Translation Strategy")
                         with gr.Row():
-                            save_trl_prompt_btn = gr.Button("💾 Save Prompt", variant="secondary", size="sm")
-                            reset_trl_prompt_btn = gr.Button("🔄 Reset to Default", variant="stop", size="sm")
-                    trl_table = gr.Dataframe(headers=["Line", "Original Text", "Myanmar Translation"], interactive=True)
-                    save_trl_btn = gr.Button("💾 Save Translations to DB", variant="secondary")
+                            trl_gemini_key = gr.Textbox(label="Gemini API Key", placeholder="Enter key to override .env...", type="password", scale=3)
+                            enable_multimodal_context = gr.Checkbox(label="🌉 Enable Multimodal Tone Alignment", value=True, scale=2, info="Feeds original WAV voice clips to Gemini to align translating tone and emotions.")
+                            bulk_translate_btn = gr.Button("🌍 BULK TRANSLATE ALL", variant="primary", scale=2)
+                        with gr.Accordion("🤖 Translation AI Instructions", open=False):
+                            trl_prompt = gr.Textbox(
+                                label="System Prompt Instructions",
+                                lines=4,
+                                value=service.get_ai_config("gemini", scope="translation").get("system_prompt", ""),
+                                placeholder="Rules for the translator..."
+                            )
+                            with gr.Row():
+                                save_trl_prompt_btn = gr.Button("💾 Save Prompt", variant="secondary", size="sm")
+                                reset_trl_prompt_btn = gr.Button("🔄 Reset to Default", variant="stop", size="sm")
+                    
+                    with gr.Group():
+                        trl_table = gr.Dataframe(headers=["Line", "Original Text", "Myanmar Translation"], interactive=True)
+                        save_trl_btn = gr.Button("💾 Save Translations to DB", variant="secondary")
                 
                 gr.Markdown("---")
                 with gr.Accordion("🌍 Quick Translator", open=False):
-                    gr.Markdown("### Ad-hoc Neural Translation\nTranslate single sentences or paragraphs quickly.")
-                    with gr.Row():
-                        quick_in = gr.Textbox(label="Source Text (English)", lines=3)
-                        quick_out = gr.Textbox(label="Translated Text (Myanmar)", lines=3, interactive=True)
-                    quick_trl_btn = gr.Button("🌍 Translate", variant="primary")
-
-            with gr.Tab("🚀 AI-Auto (AI အလိုအလျောက်စနစ်)"):
-                gr.Markdown("### 🚀 AI-First Multimodal Dubbing Studio\nZero-Typing character casting and automated speech synthesis powered by Gemini Live SDK.")
-                with gr.Row(visible=False):
-                    aia_proj_list = gr.Dropdown(label="📂 Select AI-Auto Project", choices=db_upd.get("choices", []), scale=3)
-                    refresh_aia_btn = gr.Button("🔄", scale=0, min_width=50)
-                    aia_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
-                    load_aia_btn = gr.Button("📂 Load to AI-Auto Studio", variant="primary", scale=2)
-                
-                aia_studio_area = gr.Column(visible=False)
-                with aia_studio_area:
-                    gr.Markdown("### Step 1 — Zero-Typing Character Casting Registry")
-                    with gr.Row():
-                        with gr.Column(scale=3):
-                            character_registry_table = gr.Dataframe(
-                                headers=["Name", "Gender", "Voice", "Persona", "Line Count"],
-                                interactive=False,
-                                label="Casted Actor Registry (Double-click cells is disabled to prevent typographical errors)"
-                            )
-                        with gr.Column(scale=2):
-                            gr.Markdown("#### 🔍 Selected Actor Details")
-                            cast_actor_name = gr.Textbox(label="Character Name (Read-Only)", interactive=False)
-                            cast_actor_gender = gr.Dropdown(label="Gender", choices=["Male", "Female"], value="Female", interactive=True)
-                            cast_voice_dropdown = gr.Dropdown(label="Cinematic Voice Assigned", choices=CINEMATIC_VOICES, value=CINEMATIC_VOICES[0], interactive=True)
-                            cast_persona_preset = gr.Dropdown(
-                                label="Voice Persona Preset",
-                                choices=PERSONA_PRESETS,
-                                value=PERSONA_PRESETS[0],
-                                interactive=True
-                            )
-                            cast_persona_custom = gr.Textbox(label="Custom Voice Persona Prompt", lines=3, visible=False, placeholder="Enter custom prompt...")
-                            
-                            selected_line_idx = gr.Number(value=-1, visible=False)
-                            with gr.Row():
-                                selected_line_txt = gr.Textbox(label="Selected SRT Line", value="None Selected", interactive=False, scale=3)
-                                assign_actor_line_btn = gr.Button("🎯 Assign Actor to Line", variant="primary", scale=2)
-                                undo_cast_btn = gr.Button("↩️ Undo", variant="stop", scale=1)
-                                
-                            with gr.Accordion("🎙️ Cross-Engine Voice Cloning Profile", open=True):
-                                gr.Markdown("Sync your physical reference WAV to AI-Mode using offline DSP pitch or online Gemini Multimodal analysis.")
-                                with gr.Row():
-                                    char_ref_audio = gr.File(label="WAV Reference Audio (Leave blank to auto-slice from timeline)", file_types=["audio"], file_count="single", scale=3)
-                                    sync_ref_btn = gr.Button("✨ Sync Reference to AI-Mode", variant="primary", scale=2)
-
-                            apply_cast_btn = gr.Button("🎯 Apply Cast Settings to Character", variant="secondary")
-                            
-                            with gr.Accordion("➕ Add/Delete Custom Character", open=False):
-                                new_actor_name = gr.Textbox(label="New Actor Name")
-                                new_actor_gender = gr.Dropdown(label="Gender", choices=["Male", "Female"])
-                                new_actor_voice = gr.Dropdown(label="Voice", choices=CINEMATIC_VOICES, value=CINEMATIC_VOICES[0])
-                                new_actor_preset = gr.Dropdown(label="Preset", choices=PERSONA_PRESETS, value=PERSONA_PRESETS[0])
-                                new_actor_custom = gr.Textbox(label="Custom Prompt", lines=2, visible=False)
-                                with gr.Row():
-                                    add_actor_btn = gr.Button("➕ Add Character", variant="secondary")
-                                    delete_actor_btn = gr.Button("🗑️ Delete Character", variant="stop")
-                    
-                    gr.Markdown("### Step 2 — Automated Pipeline Synthesis")
-                    with gr.Row():
-                        cast_mode_toggle = gr.Radio(["Single Character", "Multi Character (AI Scan)"], value="Multi Character (AI Scan)", label="Casting Mode Strategy")
-                        aia_length_adjust = gr.Radio([
-                            "Adjust Speed to Fit Original Duration", 
-                            "Keep Natural AI Voice Speed (Disable Length Adjustment)",
-                            "Pure Natural AI Voice (No Local Crop/Pad/Stretch)"
-                        ], value="Adjust Speed to Fit Original Duration", label="Length Alignment Strategy")
-                    with gr.Row():
-                        ai_thinking_level = gr.Dropdown(
-                            label="Dynamic AI Thinking Level",
-                            choices=["minimal", "low", "medium", "high"],
-                            value="medium",
-                            interactive=True,
-                            info="Determines reasoning depth at the API level (Medium is recommended for speech, High for creative writing/Prompter)."
-                        )
-                    with gr.Row():
-                        ai_actor_scan_btn = gr.Button("🎭 Scan Subtitles & Auto-Map Actors", variant="secondary")
-                        run_ai_first_btn = gr.Button("🚀 RUN AI-FIRST MULTIMODAL RENDER BATCH", variant="primary")
-                    with gr.Accordion("🎭 AI Vocal Emotion Prompt Tuning", open=False):
-                        prosody_prompt = gr.Textbox(
-                            label="Prosody System Prompt Instructions",
-                            lines=4,
-                            value=service.get_ai_config("gemini", scope="prosody").get("system_prompt", ""),
-                            placeholder="Rules for vocal style transfer..."
-                        )
+                    with gr.Group():
+                        gr.Markdown("### Ad-hoc Neural Translation\nTranslate single sentences or paragraphs quickly.")
                         with gr.Row():
-                            save_prosody_prompt_btn = gr.Button("💾 Save Prompt", variant="secondary", size="sm")
-                            reset_prosody_prompt_btn = gr.Button("🔄 Reset to Default", variant="stop", size="sm")
-                    
-                    # Hidden groups to preserve backward-compatibility with handlers
-                    with gr.Group(visible=False):
-                        single_char_group = gr.Group(visible=True)
-                        with single_char_group:
-                            single_voice_sel = gr.Dropdown(label="Voice", choices=CINEMATIC_VOICES, value=CINEMATIC_VOICES[0])
-                            single_persona_edit = gr.Textbox(label="🧠 Voice Persona", lines=1)
-                            single_char_name = gr.Textbox(label="Character Name")
-                        multi_char_group = gr.Group(visible=True)
-                        
-                    gr.Markdown("### Step 3 — Multimodal Review & Translation Editorial Board")
-                    review_table = gr.Dataframe(
-                        headers=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"],
-                        datatype=["bool", "str", "number", "number", "str", "str", "str", "str", "number", "str", "str"],
-                        interactive=True,
-                        column_widths=[60, 65, 80, 80, 110, 110, 320, 260, 80, 95, 180],
-                        label="Review & Edit Board (Check boxes under 'Select' column to batch-cast multiple lines at once!)"
-                    )
-                    with gr.Row():
-                        re_render_btn = gr.Button("🔄 Re-synthesize Edited Lines Only", variant="secondary")
-                        conform_auto_btn = gr.Button("✍️ CONFORM SUBTITLES TO VOICE", variant="primary")
-
-            with gr.Tab("🎤 Standard Render (စံနှုန်းကိုက်အသံထုတ်စနစ်)"):
-                gr.Markdown("### 🎤 Standard Batch Audio Rendering\nBulk-synthesize dubbed audio using traditional High-Quality Online (Edge-TTS) or Robust Offline (Meta MMS) voice strategies.")
-                with gr.Row(visible=False):
-                    std_proj_list = gr.Dropdown(label="📂 Select Standard Project", choices=db_upd.get("choices", []), scale=3)
-                    refresh_std_btn = gr.Button("🔄", scale=0, min_width=50)
-                    std_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
-                    load_std_btn = gr.Button("📂 Load to Standard Studio", variant="primary", scale=2)
-                
-                std_studio_area = gr.Column(visible=False)
-                with std_studio_area:
-                    gr.Markdown("### Step 1 — Traditional Synthesis Strategy")
-                    with gr.Row():
-                        mode_std = gr.Radio(["Online (Edge-TTS) 🌐", "Offline (Meta MMS) 📴", "Espeak-NG 🔊"], value="Online (Edge-TTS) 🌐", label="Synthesis Engine Strategy")
-                        engine_std = gr.Radio(["Standard", "Optimized"], value="Standard", label="Local Model Optimization")
-                    std_mode_info = gr.Markdown("🌐 Online Strategy: High-quality Microsoft Edge-TTS voice generation.")
-                    
-                    gr.Markdown("### Step 2 — Advanced Parameters")
-                    with gr.Row():
-                        std_strip_spk_check = gr.Checkbox(label="✂️ Strip Speaker Names from subtitles", value=True)
-                        std_safe_mode_check = gr.Checkbox(label="🛡️ Safe Text filtering", value=True)
-                        std_librosa_check = gr.Checkbox(label="🎹 HQ Stretching (Librosa)", value=True)
-                        std_no_scale_check = gr.Checkbox(label="🔕 Raw Unscaled Duration", value=False)
-                    
-                    gr.Markdown("### Step 3 — Subtitle Scripts Review")
-                    std_review_table = gr.Dataframe(
-                        headers=["Line", "Text", "Voice", "Pitch", "Vol", "Start", "Dur"],
-                        interactive=False,
-                        label="Subtitle Render List"
-                    )
-                    run_std_batch_btn = gr.Button("🚀 BULK RENDER STANDARD SPEECH", variant="primary")
-
-            with gr.Tab("🎬 Dubbing Studio (နောက်ခံစကားပြောစတူဒီယို)"):
-                gr.Markdown("### 🎬 Subtitle Assembly, Tuning & Mastering Studio\nAdjust vocal pitch and speed locally and master the final dubbed timeline package.")
-                with gr.Row(visible=False):
-                    db_proj_list = gr.Dropdown(label="📂 Select Project", choices=db_upd.get("choices", []), scale=4)
-                    refresh_proj_btn = gr.Button("🔄", scale=0, min_width=50)
-                    db_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
-                    load_db_btn = gr.Button("🗄️ Load Project", variant="primary", scale=2)
-                
-                with gr.Accordion("📥 Manual Import (Legacy)", open=False):
-                    with gr.Row():
-                        srt_file = gr.File(label="Upload SRT", file_types=[".srt"], height=100)
-                        proj_file_q = gr.File(label="Load JSON", file_types=[".json"], height=100)
-                    
-                    with gr.Accordion("🚀 Bulk Prosody Linker", open=False, visible=False) as bulk_prosody_area:
-                        gr.Markdown("### 📂 Folder-to-Line Auto-Linker\nUpload multiple audio files (e.g. `1.wav`, `L2.mp3`). The system will match them to SRT lines automatically.")
-                        with gr.Row():
-                            bulk_prosody_input = gr.File(label="Select Reference Clips", file_count="multiple", file_types=["audio"])
-                            bulk_prosody_btn = gr.Button("🔗 Auto-Link to Lines", variant="primary")
-                        bulk_prosody_status = gr.Markdown("Ready.")
-                
-                studio_area = gr.Column(visible=False)
-                with studio_area:
-                    gr.Markdown("### Step 1 — Local Vocal Multipliers (Offline DSP)")
-                    with gr.Row():
-                        with gr.Column(scale=2):
-                            line_sel = gr.Dropdown(label="Select Line Number to Edit", choices=[], scale=2)
-                            voice_sel = gr.Dropdown(label="Voice Assigned", choices=HYBRID_VOICES, value=HYBRID_VOICES[0], scale=2, interactive=True, allow_custom_value=True)
-                            text_edit = gr.Textbox(label="Subtitles Text (Myanmar) - target modification", lines=2, placeholder="Script text...", scale=2)
-                            persona_edit = gr.Textbox(label="🧠 Voice Persona", lines=2, placeholder="Describe persona...", scale=1, interactive=True)
-                            as_spoken_preview = gr.Textbox(label="🎙️ As-Spoken Script (Read-Only)", lines=2, placeholder="Exact performance text...", scale=2, interactive=False)
-                            ref_audio_studio = gr.Audio(label="🌉 Prosody Bridge (Original Voice Ref)", type="filepath", visible=False, interactive=False)
-                            dubbed_audio_studio = gr.Audio(label="🔊 AI Generated Dubbed Voice Playback", type="filepath", interactive=False)
-                        with gr.Column(scale=3):
-                            gr.Markdown("#### 🎹 DSP Tuning Controls")
-                            vocal_pitch_slider = gr.Slider(minimum=-12, maximum=12, step=1, value=0, label="Vocal Pitch Shift (semitones)")
-                            vocal_speed_slider = gr.Slider(minimum=0.5, maximum=2.0, step=0.05, value=1.0, label="Local Time-Stretching (Speed multiplier)")
-                            
-                            # Placeholders for old sliders to preserve backward-compatibility with handlers
-                            with gr.Group(visible=False):
-                                start_sel = gr.Number(label="Start", value=0.0)
-                                dur_sel = gr.Number(label="Dur", value=1.0)
-                                pitch_sel = gr.Number(label="Pitch Legacy", value=0)
-                                vol_sel = gr.Number(label="Vol Legacy", value=1.0)
-                                minus_p_s = gr.Button("➖")
-                                plus_p_s = gr.Button("➕")
-                                minus_v_s = gr.Button("➖")
-                                plus_v_s = gr.Button("➕")
-                                mode_studio = gr.Radio(["Hybrid 🔀", "Online 🌐", "AI-Mode 🤖", "Offline 💾", "Espeak 🔊", "AI-First 🚀"], value="Hybrid 🔀", label="Synthesis Strategy")
-                                engine_studio = gr.Radio(["Standard", "Optimized"], value="Standard", label="Local Engine (Offline Only)")
-                                mode_info = gr.Markdown("🔀 Hybrid Strategy: Cloud first with Local fallback.")
-                                strip_spk_check = gr.Checkbox(label="✂️ Strip Names", value=True)
-                                safe_mode_check = gr.Checkbox(label="🛡️ Safe Text", value=True)
-                                librosa_studio = gr.Checkbox(label="🎹 HQ Stretching", value=True)
-                                no_scale_check = gr.Checkbox(label="🔕 Raw Length", value=False)
-                                preview_btn = gr.Button("👂 Preview")
-                                render_btn = gr.Button("🚀 RENDER")
-                                legacy_assignment_ui = gr.Column()
-                                ai_first_ui = gr.Column()
-
-                            with gr.Row():
-                                apply_btn = gr.Button("✅ Update Line Text", variant="secondary", scale=1)
-                                apply_multipliers_btn = gr.Button("🔊 Apply Vocal Multiplier & Preview", variant="primary", scale=2)
-                            with gr.Row():
-                                regenerate_btn = gr.Button("🔄 Regenerate Selected Voice Segment", variant="primary", scale=2)
-                            with gr.Row():
-                                reset_voice_btn = gr.Button("🔄 Reset Timeline Settings", scale=1)
-                                export_srt_btn = gr.Button("📄 Export Subtitles (SRT)", scale=1)
-                    
-                    gr.Markdown("### Step 2 — Unified Dubbing Timeline Board")
-                    srt_table = gr.Dataframe(
-                        headers=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"],
-                        interactive=True,
-                        label="Timeline Editor (Double-click to modify timing, text, or scene mappings directly!)"
-                    )
-                    
-                    gr.Markdown("### Step 3 — Timeline Editorial Tools")
-                    with gr.Row():
-                        apply_all_btn = gr.Button("✨ Apply Settings to ALL")
-                        conform_studio_btn = gr.Button("✍️ Conform Subtitles to Voice", variant="primary")
-                        auto_alt_btn = gr.Button("🔀 Alternate Speakers", visible=False)
-                        auto_spk_btn = gr.Button("👤 Auto Speaker Detect", visible=False)
-                    with gr.Row():
-                        save_proj_btn = gr.Button("💾 Save Project State", scale=2)
-                        proj_out = gr.DownloadButton("📥 Download Timeline File", visible=False, scale=2)
-                    
-                    with gr.Accordion("🎬 Scene Grouper", open=False):
-                        gr.Markdown("Assign a specific Scene ID to a range of consecutive lines quickly.")
-                        with gr.Row():
-                            grouper_start = gr.Number(label="Start Line", value=1, precision=0, scale=1)
-                            grouper_end = gr.Number(label="End Line", value=5, precision=0, scale=1)
-                            grouper_scene_id = gr.Textbox(label="Scene ID", placeholder="e.g. Scene_1", scale=2)
-                            grouper_apply_btn = gr.Button("🎬 Group as Scene", variant="secondary", scale=1)
-                        grouper_status = gr.Markdown("Ready.")
-                        
-                    gr.Markdown("### Step 4 — Timeline Mastering")
-                    with gr.Accordion("Audio Settings & Backing Tracks", open=False):
-                        with gr.Row():
-                            format_studio = gr.Radio(["WAV", "MP3"], value="WAV", label="Export Audio Format")
-                            cinematic_blend = gr.Checkbox(label="Cinematic Blend Mode (Allow natural overlapping of lines, no strict cutting-off)", value=True)
-                        with gr.Row():
-                            bgm_studio = gr.File(label="Background Music (BGM)", height=100)
-                            bgm_vol = gr.Slider(0.0, 1.0, 0.1, label="BGM Volume")
-                    with gr.Row():
-                        compile_timeline_btn = gr.Button("🚀 COMPILE DUBBED MASTER MIXDOWN", variant="primary")
-                    studio_audio_out = gr.Audio(label="Dubbed Master Track Playback", type="filepath")
-
-            with gr.Tab("🎞️ Video Prompter (ဗီဒီယိုညွှန်ကြားချက်ထုတ်စနစ်)"):
-                gr.Markdown("### 1. Generate Scene Video Prompts & Recaps")
-                gr.Markdown("Groups your Dubbing Studio lines by `Scene ID` and automatically generates Video Generation prompts and narrative recaps based on the original audio emotions.")
-                with gr.Row():
-                    recap_lang_sel = gr.Dropdown(["Myanmar", "English", "Thai", "Chinese"], value="Myanmar", label="Recap Language")
-                    gen_scene_btn = gr.Button("🎬 Generate Prompts for Scenes", variant="primary")
-                    gen_recap_btn = gr.Button("🎙️ Generate Scene Recap", variant="secondary")
-                
-                with gr.Accordion("🎬 Scene Analysis System Prompts", open=False):
-                    prompter_prompt = gr.Textbox(
-                        label="Video Prompter System Prompt Instructions",
-                        lines=4,
-                        value=service.get_ai_config("gemini", scope="prompter").get("system_prompt", ""),
-                        placeholder="Rules for scene analysis and video prompt/recap generation..."
-                    )
-                    with gr.Row():
-                        save_prompter_prompt_btn = gr.Button("💾 Save Prompt", variant="secondary", size="sm")
-                        reset_prompter_prompt_btn = gr.Button("🔄 Reset to Default", variant="stop", size="sm")
-                
-                recap_audio_out = gr.Audio(label="🎙️ Recap Playback (Latest Scene)", type="filepath")
-                
-                prompter_table = gr.Dataframe(headers=["Scene", "AI Video Prompt", "AI Narrative Recap", "AI Emotion Tags"], interactive=True)
-                prompter_status = gr.Markdown("Assign Scene IDs in the Dubbing Studio or in the board below then click Generate.")
-                
-                with gr.Row():
-                    export_prompts_txt = gr.Button("💾 Export to TXT / Copy to Clipboard")
-                    export_prompts_json = gr.Button("💾 Export to JSON")
-                    export_package_btn = gr.Button("📦 Export Production Package", variant="primary")
-                
-                export_package_file = gr.File(label="⬇️ Download Production Package (ZIP)", visible=False)
-                
-                gr.Markdown("### 2. Unified Dubbing Timeline Board")
-                gr.Markdown("Double-click the 'Scene' column to assign Scene IDs to your lines directly, then click 'Save Timeline State' to persist changes.")
-                prompter_srt_table = gr.Dataframe(
-                    headers=["Scene", "Line", "Text", "Persona", "Start", "Dur", "Voice"],
-                    interactive=True,
-                    label="Unified Dubbing Timeline Board (Double-click to modify timing, text, or scene mappings directly!)"
-                )
-                with gr.Row():
-                    prompter_save_btn = gr.Button("💾 Save Timeline State", variant="primary")
-
-            with gr.Tab("🎞️ Video Processing (ဗီဒီယိုပေါင်းစပ်စတူဒီယို)"):
-                gr.Markdown("### 🎞️ Native Rust-Powered Video Compositing Studio")
-                gr.Markdown("Conforms and compiles final cinematic releases at bare-metal speeds by leveraging PyO3 asynchronous bindings.")
-                
-                # --- COBALT WEB MEDIA INGESTION ACCORDION (VIDEO COMPOSITING) ---
-                with gr.Accordion("🌐 အင်တာနက်မှ ဗီဒီယို တိုက်ရိုက်ရယူရန် (Download Video from Web Link)", open=False):
-                    gr.Markdown("YouTube, TikTok, Vimeo စသည့် လင့်ခ်များမှ ဗီဒီယိုဖိုင်များကို ဒေါင်းလုဒ်လုပ်ကာ အောက်ပါ Video Source ထဲသို့ တိုက်ရိုက် ထည့်သွင်းနိုင်ပါသည်။")
-                    with gr.Row():
-                        cobalt_vid_url_input = gr.Textbox(
-                            label="🌐 ဗီဒီယို လင့်ခ် (Video Link)", 
-                            placeholder="https://www.youtube.com/watch?v=..."
-                        )
-                        cobalt_vid_api_setting = gr.Textbox(
-                            label="Cobalt Service API Node", 
-                            value="https://api.dl.woof.monster", 
-                            placeholder="https://api.dl.woof.monster",
-                            info="Local Docker သို့မဟုတ် Public Cobalt server ကို သတ်မှတ်ပါ"
-                        )
-                    with gr.Row():
-                        cobalt_vid_download_btn = gr.Button("📥 ဗီဒီယို တိုက်ရိုက်ဒေါင်းလုဒ်လုပ်မည် (Ingest Video)", variant="secondary")
-                    cobalt_vid_download_status = gr.Markdown("Ready to ingest video.")
-
-                def ingest_video_via_cobalt(url, api_node, progress=gr.Progress()):
-                    try:
-                        import os
-                        from tts_cobalt import CobaltDownloader
-                        downloader = CobaltDownloader(api_url=api_node)
-                        
-                        # Determine paths
-                        cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tts_output", "cache")
-                        
-                        def update_gradio_progress(pct, text):
-                            progress(pct, desc=text)
-                            
-                        success, result_path = downloader.download_media(
-                            media_url=url,
-                            output_dir=cache_dir,
-                            is_audio_only=False,
-                            progress_callback=update_gradio_progress
-                        )
-                        
-                        if success:
-                            return result_path, f"### ✅ Video Ingestion Complete!\nSaved locally to: `{os.path.basename(result_path)}`\nFile is loaded below in the Original Video File Source uploader!"
-                        else:
-                            return None, f"### ❌ Ingestion Failed!\nError: {result_path}"
-                            
-                    except Exception as e:
-                        return None, f"### ❌ Client Execution Error!\nDetails: {str(e)}"
-
-                with gr.Row():
-                    with gr.Column(scale=1):
-                        vid_input = gr.Video(label="📹 Original Video File Source", sources=["upload"])
-                        aud_input = gr.Audio(label="🎙️ Dubbed Audio File Source (WAV)", type="filepath")
-                        sub_input = gr.File(label="📄 Myanmar Subtitles File (SRT)", file_types=[".srt"])
-
-                        cobalt_vid_download_btn.click(
-                            fn=ingest_video_via_cobalt,
-                            inputs=[cobalt_vid_url_input, cobalt_vid_api_setting],
-                            outputs=[vid_input, cobalt_vid_download_status]
-                        )
-                        
-                        with gr.Accordion("⚙️ Video Render Settings", open=True):
-                            burn_subs_chk = gr.Checkbox(label="🔥 Burn Subtitles onto Video (Hardsub)", value=True)
-                            video_preset = gr.Dropdown(
-                                label="⚡ Render Encoding Speed Preset",
-                                choices=["ultrafast", "superfast", "veryfast", "medium", "slow"],
-                                value="veryfast"
-                            )
-                            
-                        render_btn = gr.Button("🎬 Compile Final Dubbed Video", variant="primary")
-                        
-                    with gr.Column(scale=1):
-                        video_output = gr.Video(label="🏆 Final Compiled Cinematic Output", interactive=False)
-                        render_status = gr.Textbox(label="📊 Compilation Status Log", value="Ready", interactive=False)
-
-                def trigger_video_compile(vid, aud, srt, burn, preset):
-                    from tts_utils import trigger_rust_video_mux
-                    out_path, status = trigger_rust_video_mux(vid, aud, srt, burn, preset)
-                    return out_path, status
-
-                render_btn.click(
-                    fn=trigger_video_compile,
-                    inputs=[vid_input, aud_input, sub_input, burn_subs_chk, video_preset],
-                    outputs=[video_output, render_status]
-                )
+                            quick_in = gr.Textbox(label="Source Text (English)", lines=3)
+                            quick_out = gr.Textbox(label="Translated Text (Myanmar)", lines=3, interactive=True)
+                        quick_trl_btn = gr.Button("🌍 Translate", variant="primary")
 
             with gr.Tab("📄 SRT Processing (စာတန်းထိုးချိန်ညှိစနစ်)"):
                 gr.Markdown("### 📄 Native Subtitle Timing & Notepad Calibration Studio")
@@ -4501,34 +4262,39 @@ def create_ui():
                         
                         with gr.Row():
                             with gr.Column(scale=1):
-                                srt_file_input = gr.File(label="📂 Upload SRT Subtitles File", file_types=[".srt"])
-                                
-                                with gr.Accordion("⚙️ Subtitle Timing Calibration Settings", open=True):
-                                    shift_sec_input = gr.Number(
-                                        label="⏱️ Timing Shift Offset (Seconds)",
-                                        value=0.0,
-                                        step=0.1,
-                                        info="Positive values delay subtitles (+1.5s); negative values pull them forward (-0.5s)."
-                                    )
-                                    speed_scale_input = gr.Number(
-                                        label="🏃 Timing Speed Rescale Factor",
-                                        value=1.0,
-                                        step=0.01,
-                                        info="1.0 = unchanged, 1.05 = stretch times by 5% (slower), 0.95 = compress times by 5% (faster)."
-                                    )
+                                with gr.Group():
+                                    gr.Markdown("#### 📂 Subtitle Input Source")
+                                    srt_file_input = gr.File(label="📂 Upload SRT Subtitles File", file_types=[".srt"])
                                     
-                                srt_process_btn = gr.Button("⚡ Calibrate & Offset Subtitles", variant="primary")
+                                    with gr.Accordion("⚙️ Subtitle Timing Calibration Settings", open=True):
+                                        shift_sec_input = gr.Number(
+                                            label="⏱️ Timing Shift Offset (Seconds)",
+                                            value=0.0,
+                                            step=0.1,
+                                            info="Positive values delay subtitles (+1.5s); negative values pull them forward (-0.5s)."
+                                        )
+                                        speed_scale_input = gr.Number(
+                                            label="🏃 Timing Speed Rescale Factor",
+                                            value=1.0,
+                                            step=0.01,
+                                            info="1.0 = unchanged, 1.05 = stretch times by 5% (slower), 0.95 = compress times by 5% (faster)."
+                                        )
+                                        
+                                    srt_process_btn = gr.Button("⚡ Calibrate & Offset Subtitles", variant="primary")
                                 
                             with gr.Column(scale=1):
-                                srt_file_output = gr.File(label="🏆 Download Calibrated SRT File", interactive=False)
-                                srt_status_log = gr.Textbox(label="📊 Status Report Log", value="Ready", interactive=False)
+                                with gr.Group():
+                                    gr.Markdown("#### 🏆 Calibrated Outputs")
+                                    srt_file_output = gr.File(label="🏆 Download Calibrated SRT File", interactive=False)
+                                    srt_status_log = gr.Textbox(label="📊 Status Report Log", value="Ready", interactive=False)
                                 
                         gr.Markdown("### 👀 Calibrated Subtitles Preview (First 15 Entries)")
-                        srt_preview_table = gr.Dataframe(
-                            headers=["Index", "Start (s)", "End (s)", "Duration (s)", "Subtitles Text"],
-                            interactive=False,
-                            label="Calibrated Subtitles Preview Board"
-                        )
+                        with gr.Group():
+                            srt_preview_table = gr.Dataframe(
+                                headers=["Index", "Start (s)", "End (s)", "Duration (s)", "Subtitles Text"],
+                                interactive=False,
+                                label="Calibrated Subtitles Preview Board"
+                            )
 
                         def trigger_srt_process(srt_file, shift_sec, speed_scale):
                             import os
@@ -4560,7 +4326,8 @@ def create_ui():
                         srt_process_btn.click(
                             fn=trigger_srt_process,
                             inputs=[srt_file_input, shift_sec_input, speed_scale_input],
-                            outputs=[srt_file_output, srt_status_log, srt_preview_table]
+                            outputs=[srt_file_output, srt_status_log, srt_preview_table],
+                            queue=False
                         )
                         
                     with gr.Tab("📝 Subtitle Notepad Editor"):
@@ -4568,32 +4335,41 @@ def create_ui():
                         
                         with gr.Row():
                             with gr.Column(scale=2):
-                                srt_editor_textbox = gr.Textbox(
-                                    label="📝 Raw SRT Subtitle Content",
-                                    lines=20,
-                                    max_lines=30,
-                                    placeholder="Select an uploaded SRT file in the Calibrator, paste subtitle content here, or upload directly...",
-                                    interactive=True
-                                )
-                                with gr.Row():
-                                    srt_editor_load_btn = gr.Button("🔄 Sync / Load from Calibrator Upload", variant="secondary")
-                                    srt_editor_load_cal_btn = gr.Button("🔄 Sync / Load from Calibrator Output", variant="secondary")
-                                    srt_editor_save_btn = gr.Button("💾 Validate, Save & Download SRT", variant="primary")
-                                with gr.Row():
-                                    srt_editor_load_db_btn = gr.Button("🗄️ Load from Active DB Workspace", variant="secondary")
-                                    srt_editor_save_db_btn = gr.Button("💾 Sync & Save to Active DB Workspace", variant="primary")
+                                with gr.Group():
+                                    srt_editor_textbox = gr.Textbox(
+                                        label="📝 Raw SRT Subtitle Content",
+                                        lines=20,
+                                        max_lines=30,
+                                        placeholder="Select an uploaded SRT file in the Calibrator, paste subtitle content here, or upload directly...",
+                                        interactive=True
+                                    )
+                                    with gr.Row():
+                                        srt_editor_load_btn = gr.Button("🔄 Sync / Load from Calibrator Upload", variant="secondary")
+                                        srt_editor_load_cal_btn = gr.Button("🔄 Sync / Load from Calibrator Output", variant="secondary")
+                                        srt_editor_save_btn = gr.Button("💾 Validate, Save & Download SRT", variant="primary")
+                                        open_db_sync_btn = gr.Button("🗄️ Link DB Workspace", variant="secondary")
+                                    
+                                    with gr.Group(visible=False) as db_linker_popup:
+                                        gr.Markdown("### 🗄️ Active DB Workspace Linker")
+                                        with gr.Row():
+                                            srt_editor_load_db_btn = gr.Button("🗄️ Load from Active DB Workspace", variant="secondary")
+                                            srt_editor_save_db_btn = gr.Button("💾 Sync & Save to Active DB Workspace", variant="primary")
+                                            close_db_linker_btn = gr.Button("❌ Close Linker", variant="secondary")
                                     
                             with gr.Column(scale=1):
-                                srt_editor_upload = gr.File(label="📂 Upload SRT Directly to Notepad", file_types=[".srt"])
-                                srt_editor_download = gr.File(label="🏆 Download Edited SRT File", interactive=False)
-                                srt_editor_status_log = gr.Textbox(label="📊 Editor Status Log", value="Ready. No edits processed yet.", interactive=False)
+                                with gr.Group():
+                                    gr.Markdown("#### 📥 File Source & Diagnostics")
+                                    srt_editor_upload = gr.File(label="📂 Upload SRT Directly to Notepad", file_types=[".srt"])
+                                    srt_editor_download = gr.File(label="🏆 Download Edited SRT File", interactive=False)
+                                    srt_editor_status_log = gr.Textbox(label="📊 Editor Status Log", value="Ready. No edits processed yet.", interactive=False)
                                 
                         gr.Markdown("### 👀 Saved Subtitles Preview (First 15 Entries)")
-                        srt_editor_preview_table = gr.Dataframe(
-                            headers=["Index", "Start (s)", "End (s)", "Duration (s)", "Subtitles Text"],
-                            interactive=False,
-                            label="Editor Preview Board"
-                        )
+                        with gr.Group():
+                            srt_editor_preview_table = gr.Dataframe(
+                                headers=["Index", "Start (s)", "End (s)", "Duration (s)", "Subtitles Text"],
+                                interactive=False,
+                                label="Editor Preview Board"
+                            )
                         
                         def auto_load_srt_to_editor(srt_file):
                             if not srt_file:
@@ -4766,44 +4542,526 @@ def create_ui():
                         srt_file_input.change(
                             fn=auto_load_srt_to_editor,
                             inputs=[srt_file_input],
-                            outputs=[srt_editor_textbox]
+                            outputs=[srt_editor_textbox],
+                            queue=False
                         )
                         
                         srt_editor_upload.change(
                             fn=load_direct_upload,
                             inputs=[srt_editor_upload],
-                            outputs=[srt_editor_textbox, srt_editor_status_log]
+                            outputs=[srt_editor_textbox, srt_editor_status_log],
+                            queue=False
                         )
                         
                         srt_editor_load_btn.click(
                             fn=manual_load_from_calibrator,
                             inputs=[srt_file_input],
-                            outputs=[srt_editor_textbox, srt_editor_status_log]
+                            outputs=[srt_editor_textbox, srt_editor_status_log],
+                            queue=False
                         )
                         
                         srt_editor_load_cal_btn.click(
                             fn=manual_load_from_calibrator_out,
                             inputs=[srt_file_output],
-                            outputs=[srt_editor_textbox, srt_editor_status_log]
+                            outputs=[srt_editor_textbox, srt_editor_status_log],
+                            queue=False
                         )
                         
                         srt_editor_save_btn.click(
                             fn=validate_and_save_editor,
                             inputs=[srt_editor_textbox],
-                            outputs=[srt_editor_download, srt_editor_status_log, srt_editor_preview_table]
+                            outputs=[srt_editor_download, srt_editor_status_log, srt_editor_preview_table],
+                            queue=False
                         )
                         
                         srt_editor_load_db_btn.click(
                             fn=manual_load_from_db_project,
                             inputs=[],
-                            outputs=[srt_editor_textbox, srt_editor_status_log]
+                            outputs=[srt_editor_textbox, srt_editor_status_log],
+                            queue=False
                         )
                         
                         srt_editor_save_db_btn.click(
                             fn=manual_save_to_db_project,
                             inputs=[srt_editor_textbox],
-                            outputs=[srt_editor_download, srt_editor_status_log, srt_editor_preview_table]
+                            outputs=[srt_editor_download, srt_editor_status_log, srt_editor_preview_table],
+                            queue=False
                         )
+                        
+                        # Bind db_linker_popup toggle buttons
+                        open_db_sync_btn.click(
+                            lambda: gr.update(visible=True),
+                            None,
+                            [db_linker_popup],
+                            queue=False
+                        )
+                        close_db_linker_btn.click(
+                            lambda: gr.update(visible=False),
+                            None,
+                            [db_linker_popup],
+                            queue=False
+                        )
+
+            with gr.Tab("🚀 AI-Auto (AI အလိုအလျောက်စနစ်)"):
+                gr.Markdown("### 🚀 AI-First Multimodal Dubbing Studio\nZero-Typing character casting and automated speech synthesis powered by Gemini Live SDK.")
+                with gr.Row(visible=False):
+                    aia_proj_list = gr.Dropdown(label="📂 Select AI-Auto Project", choices=db_upd.get("choices", []), scale=3)
+                    refresh_aia_btn = gr.Button("🔄", scale=0, min_width=50)
+                    aia_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
+                    load_aia_btn = gr.Button("📂 Load to AI-Auto Studio", variant="primary", scale=2)
+                
+                aia_studio_area = gr.Column(visible=False)
+                with aia_studio_area:
+                    gr.Markdown("### Step 1 — AI Speaker Discovery & Auto-Casting")
+                    with gr.Group():
+                        gr.Markdown("First, let Gemini analyze the subtitle script file to dynamically scan and identify all speaking actors, gender categories, and suggest appropriate voice personas.")
+                        ai_actor_scan_btn = gr.Button("🎭 Scan Subtitles & Auto-Map Actors", variant="primary")
+                    
+                    # --- 👤 AI Discovered Actors Proposal Board ---
+                    with gr.Group(visible=False) as ai_proposal_popup:
+                        gr.Markdown("### 👤 AI Discovered Actors Proposal")
+                        gr.Markdown("Gemini has scanned your script and identified the following speakers and vocal personas. You can edit their names, genders, suggested voices, or personas directly in the table below before registering.")
+                        ai_proposal_table = gr.Dataframe(
+                            headers=["Name", "Gender", "Suggested Voice", "Persona", "Line Indices"],
+                            interactive=True,
+                            label="Proposed Actor Board (Double-click cells to modify name, gender, voice, or persona)"
+                        )
+                        # ── Inline Voice Audition & Quick Apply ──
+                        with gr.Group():
+                            gr.Markdown("#### 🎙️ Audition a Voice & Apply to Selected Row")
+                            gr.Markdown("Select a row in the table above, then press a voice button to hear a sample. Click **🎯 Apply Voice to Row** to inject that voice into the selected row's _Suggested Voice_ column.")
+                            with gr.Row():
+                                proposal_btn_aoede  = gr.Button("🔊 Aoede (F)",  variant="secondary", size="sm")
+                                proposal_btn_kore   = gr.Button("🔊 Kore (F)",   variant="secondary", size="sm")
+                                proposal_btn_puck   = gr.Button("🔊 Puck (M)",   variant="secondary", size="sm")
+                                proposal_btn_charon = gr.Button("🔊 Charon (M)", variant="secondary", size="sm")
+                                proposal_btn_fenrir = gr.Button("🔊 Fenrir (M)", variant="secondary", size="sm")
+                                proposal_apply_voice_btn = gr.Button("🎯 Apply Voice to Row", variant="primary", size="sm")
+                            with gr.Row():
+                                proposal_audition_voice  = gr.State("Aoede")
+                                proposal_selected_row    = gr.Number(value=-1, visible=False)
+                                proposal_audition_player = gr.Audio(label="Voice Preview", interactive=False, visible=False, type="filepath", autoplay=True)
+                            proposal_audition_status = gr.Markdown("▶ Select a row, audition a voice, then click Apply.")
+                        with gr.Row():
+                            register_proposed_btn = gr.Button("➕ Register Proposed Actors & Auto-Map", variant="primary")
+                            close_proposal_btn = gr.Button("❌ Close Proposal Board", variant="secondary")
+
+                    # Step 2 — Review Board placed right after Proposal so cast assignments
+                    # are immediately visible after clicking "Register Proposed Actors".
+                    gr.Markdown("### Step 2 — Multimodal Review & Translation Editorial Board")
+                    with gr.Group():
+                        gr.Markdown("#### 🎭 Quick-Cast: Select Actor to Assign")
+                        actor_radio = gr.Radio(
+                            label="Casted Actors (auto-refreshes from Registry)",
+                            choices=[],
+                            interactive=True,
+                            info="Select an actor here, check lines in the table below, then click ’🎯 Assign Actor to Line’."
+                        )
+                        with gr.Row():
+                            selected_line_txt = gr.Textbox(label="Selected SRT Line", value="None Selected", interactive=False, scale=3)
+                            assign_actor_line_btn = gr.Button("🎯 Assign Actor to Line", variant="primary", scale=2)
+                            undo_cast_btn = gr.Button("↩️ Undo", variant="stop", scale=1)
+                    review_table = gr.Dataframe(
+                        headers=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"],
+                        datatype=["bool", "str", "number", "number", "str", "str", "str", "str", "number", "str", "str"],
+                        interactive=True,
+                        column_widths=[60, 65, 80, 80, 110, 110, 320, 260, 80, 95, 180],
+                        label="Review & Edit Board (Check boxes under 'Select' column to batch-cast multiple lines at once!)"
+                    )
+                    with gr.Row():
+                        re_render_btn = gr.Button("🔄 Re-synthesize Edited Lines Only", variant="secondary")
+                        conform_auto_btn = gr.Button("✍️ CONFORM SUBTITLES TO VOICE", variant="primary")
+
+                    with gr.Group():
+                        gr.Markdown("### 🎙️ Google AI Voice Audition & Quick Cast")
+                        with gr.Row():
+                            btn_aoede = gr.Button("🔊 Aoede (Female)", variant="secondary", size="sm")
+                            btn_kore = gr.Button("🔊 Kore (Female)", variant="secondary", size="sm")
+                            btn_puck = gr.Button("🔊 Puck (Male)", variant="secondary", size="sm")
+                            btn_charon = gr.Button("🔊 Charon (Male)", variant="secondary", size="sm")
+                            btn_fenrir = gr.Button("🔊 Fenrir (Male)", variant="secondary", size="sm")
+                        with gr.Row():
+                            current_audition_voice = gr.State("Aoede")
+                            aia_quick_cast_btn = gr.Button("➕ QUICK CAST NEW CHARACTER", variant="primary")
+                            open_char_manager_btn = gr.Button("➕ MANAGE CUSTOM ACTORS", variant="secondary")
+                            aia_audition_player = gr.Audio(label="Voice Sample Playback", interactive=False, visible=False, type="filepath", autoplay=True)
+                        aia_audition_status = gr.Markdown("Select a voice button above to listen to a baseline preview sample.")
+                    
+                    with gr.Group(visible=False) as add_del_popup:
+                        gr.Markdown("### ➕ Custom Character Management Panel")
+                        new_actor_name = gr.Textbox(label="New Actor Name")
+                        new_actor_gender = gr.Dropdown(label="Gender", choices=["Male", "Female"])
+                        new_actor_voice = gr.Dropdown(label="Voice", choices=CINEMATIC_VOICES, value=CINEMATIC_VOICES[0])
+                        new_actor_preset = gr.Dropdown(label="Preset", choices=PERSONA_PRESETS, value=PERSONA_PRESETS[0])
+                        new_actor_custom = gr.Textbox(label="Custom Prompt", lines=2, visible=False, interactive=True)
+                        with gr.Row():
+                            add_actor_btn = gr.Button("➕ Add Character", variant="secondary")
+                            delete_actor_btn = gr.Button("🗑️ Delete Character", variant="stop")
+                            close_char_manager_btn = gr.Button("❌ Close Panel", variant="primary")
+
+                    gr.Markdown("### Step 3 — Casted Actor Registry")
+                    with gr.Group():
+                        character_registry_table = gr.Dataframe(
+                            headers=["Name", "Gender", "Voice", "Persona", "Line Count"],
+                            interactive=False,
+                            label="Casted Actor Registry (Double-click cells is disabled to prevent typographical errors)"
+                        )
+                    
+                    with gr.Column(scale=2, visible=False):
+                        with gr.Group():
+                            gr.Markdown("#### 🎭 Selected Actor Creative Profile")
+                            cast_actor_name = gr.Textbox(label="Character Name (Read-Only)", interactive=False)
+                            cast_actor_gender = gr.Dropdown(label="Gender", choices=["Male", "Female"], value="Female", interactive=True)
+                            cast_voice_dropdown = gr.Dropdown(label="Cinematic Voice Assigned", choices=CINEMATIC_VOICES, value=CINEMATIC_VOICES[0], interactive=True)
+                            cast_persona_preset = gr.Dropdown(
+                                label="Voice Persona Preset",
+                                choices=PERSONA_PRESETS,
+                                value=PERSONA_PRESETS[0],
+                                interactive=True
+                            )
+                            cast_persona_custom = gr.Textbox(label="Custom Voice Persona Prompt", lines=3, visible=False, placeholder="Enter custom prompt...", interactive=True)
+                            
+                            with gr.Accordion("🎙️ Cross-Engine Voice Cloning Profile", open=False):
+                                gr.Markdown("Sync your physical reference WAV to AI-Mode using offline DSP pitch or online Gemini Multimodal analysis.")
+                                with gr.Row():
+                                    char_ref_audio = gr.File(label="WAV Reference Audio (Leave blank to auto-slice from timeline)", file_types=["audio"], file_count="single", scale=3)
+                                    sync_ref_btn = gr.Button("✨ Sync Reference to AI-Mode", variant="primary", scale=2)
+                            
+                            apply_cast_btn = gr.Button("🎯 Apply Cast Settings to Character", variant="secondary")
+                    
+                    gr.Markdown("### Step 4 — Automated Pipeline Synthesis Strategy")
+                    with gr.Row():
+                        cast_mode_toggle = gr.Radio(["Single Character", "Multi Character (AI Scan)"], value="Multi Character (AI Scan)", label="Casting Mode Strategy")
+                        aia_length_adjust = gr.Radio([
+                            "Adjust Speed to Fit Original Duration", 
+                            "Keep Natural AI Voice Speed (Disable Length Adjustment)",
+                            "Pure Natural AI Voice (No Local Crop/Pad/Stretch)"
+                        ], value="Adjust Speed to Fit Original Duration", label="Length Alignment Strategy")
+                    with gr.Row():
+                        ai_thinking_level = gr.Dropdown(
+                            label="Dynamic AI Thinking Level",
+                            choices=["minimal", "low", "medium", "high"],
+                            value="medium",
+                            interactive=True,
+                            info="Determines reasoning depth at the API level (Medium is recommended for speech, High for creative writing/Prompter)."
+                        )
+                    with gr.Row():
+                        run_ai_first_btn = gr.Button("🚀 RUN AI-FIRST MULTIMODAL RENDER BATCH", variant="primary")
+                    with gr.Accordion("🎭 AI Vocal Emotion Prompt Tuning", open=False):
+                        prosody_prompt = gr.Textbox(
+                            label="Prosody System Prompt Instructions",
+                            lines=4,
+                            value=service.get_ai_config("gemini", scope="prosody").get("system_prompt", ""),
+                            placeholder="Rules for vocal style transfer..."
+                        )
+                        with gr.Row():
+                            save_prosody_prompt_btn = gr.Button("💾 Save Prompt", variant="secondary", size="sm")
+                            reset_prosody_prompt_btn = gr.Button("🔄 Reset to Default", variant="stop", size="sm")
+                    
+                    # Hidden groups to preserve backward-compatibility with handlers
+                    selected_line_idx = gr.Number(value=-1, visible=False)
+                    with gr.Group(visible=False):
+                        single_char_group = gr.Group(visible=True)
+                        with single_char_group:
+                            single_voice_sel = gr.Dropdown(label="Voice", choices=CINEMATIC_VOICES, value=CINEMATIC_VOICES[0])
+                            single_persona_edit = gr.Textbox(label="🧠 Voice Persona", lines=1)
+                            single_char_name = gr.Textbox(label="Character Name")
+                        multi_char_group = gr.Group(visible=True)
+                        
+
+            with gr.Tab("🎤 Standard Render (စံနှုန်းကိုက်အသံထုတ်စနစ်)"):
+                gr.Markdown("### 🎤 Standard Batch Audio Rendering\nBulk-synthesize dubbed audio using traditional High-Quality Online (Edge-TTS) or Robust Offline (Meta MMS) voice strategies.")
+                with gr.Row(visible=False):
+                    std_proj_list = gr.Dropdown(label="📂 Select Standard Project", choices=db_upd.get("choices", []), scale=3)
+                    refresh_std_btn = gr.Button("🔄", scale=0, min_width=50)
+                    std_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
+                    load_std_btn = gr.Button("📂 Load to Standard Studio", variant="primary", scale=2)
+                
+                std_studio_area = gr.Column(visible=False)
+                with std_studio_area:
+                    with gr.Row():
+                        with gr.Column(scale=1):
+                            with gr.Group():
+                                gr.Markdown("### Step 1 — Traditional Synthesis Strategy")
+                                mode_std = gr.Radio(["Online (Edge-TTS) 🌐", "Offline (Meta MMS) 📴", "Espeak-NG 🔊"], value="Online (Edge-TTS) 🌐", label="Synthesis Engine Strategy")
+                                engine_std = gr.Radio(["Standard", "Optimized"], value="Standard", label="Local Model Optimization")
+                                std_mode_info = gr.Markdown("🌐 Online Strategy: High-quality Microsoft Edge-TTS voice generation.")
+                            
+                            with gr.Group():
+                                gr.Markdown("### Step 2 — Advanced Parameters")
+                                std_strip_spk_check = gr.Checkbox(label="✂️ Strip Speaker Names from subtitles", value=True)
+                                std_safe_mode_check = gr.Checkbox(label="🛡️ Safe Text filtering", value=True)
+                                std_librosa_check = gr.Checkbox(label="🎹 HQ Stretching (Librosa)", value=True)
+                                std_no_scale_check = gr.Checkbox(label="🔕 Raw Unscaled Duration", value=False)
+                                
+                        with gr.Column(scale=1):
+                            with gr.Group():
+                                gr.Markdown("### Step 3 — Subtitle Scripts Review")
+                                std_review_table = gr.Dataframe(
+                                    headers=["Line", "Text", "Voice", "Pitch", "Vol", "Start", "Dur"],
+                                    interactive=False,
+                                    label="Subtitle Render List"
+                                )
+                                run_std_batch_btn = gr.Button("🚀 BULK RENDER STANDARD SPEECH", variant="primary")
+
+            with gr.Tab("🎬 Dubbing Studio (နောက်ခံစကားပြောစတူဒီယို)"):
+                gr.Markdown("### 🎬 Subtitle Assembly, Tuning & Mastering Studio\nAdjust vocal pitch and speed locally and master the final dubbed timeline package.")
+                with gr.Row(visible=False):
+                    db_proj_list = gr.Dropdown(label="📂 Select Project", choices=db_upd.get("choices", []), scale=4)
+                    refresh_proj_btn = gr.Button("🔄", scale=0, min_width=50)
+                    db_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
+                    load_db_btn = gr.Button("🗄️ Load Project", variant="primary", scale=2)
+                
+                with gr.Accordion("📥 Manual Import (Legacy)", open=False):
+                    with gr.Row():
+                        srt_file = gr.File(label="Upload SRT", file_types=[".srt"], height=100)
+                        proj_file_q = gr.File(label="Load JSON", file_types=[".json"], height=100)
+                    
+                    with gr.Accordion("🚀 Bulk Prosody Linker", open=False, visible=False) as bulk_prosody_area:
+                        gr.Markdown("### 📂 Folder-to-Line Auto-Linker\nUpload multiple audio files (e.g. `1.wav`, `L2.mp3`). The system will match them to SRT lines automatically.")
+                        with gr.Row():
+                            bulk_prosody_input = gr.File(label="Select Reference Clips", file_count="multiple", file_types=["audio"])
+                            bulk_prosody_btn = gr.Button("🔗 Auto-Link to Lines", variant="primary")
+                        bulk_prosody_status = gr.Markdown("Ready.")
+                
+                studio_area = gr.Column(visible=False)
+                with studio_area:
+                    gr.Markdown("### Step 1 — Local Vocal Multipliers (Offline DSP)")
+                    with gr.Row():
+                        with gr.Column(scale=2):
+                            with gr.Group():
+                                line_sel = gr.Dropdown(label="Select Line Number to Edit", choices=[], scale=2)
+                                voice_sel = gr.Dropdown(label="Voice Assigned", choices=HYBRID_VOICES, value=HYBRID_VOICES[0], scale=2, interactive=True, allow_custom_value=True)
+                                text_edit = gr.Textbox(label="Subtitles Text (Myanmar) - target modification", lines=2, placeholder="Script text...", scale=2)
+                                persona_edit = gr.Textbox(label="🧠 Voice Persona", lines=2, placeholder="Describe persona...", scale=1, interactive=True)
+                                as_spoken_preview = gr.Textbox(label="🎙️ As-Spoken Script (Read-Only)", lines=2, placeholder="Exact performance text...", scale=2, interactive=False)
+                                ref_audio_studio = gr.Audio(label="🌉 Prosody Bridge (Original Voice Ref)", type="filepath", visible=False, interactive=False)
+                                dubbed_audio_studio = gr.Audio(label="🔊 AI Generated Dubbed Voice Playback", type="filepath", interactive=False)
+                                open_dsp_btn = gr.Button("🔧 Open Vocal DSP Tuning Panel", variant="secondary")
+                        
+                        with gr.Column(scale=3, visible=False) as dsp_tuning_popup:
+                            with gr.Group():
+                                gr.Markdown("#### 🎹 DSP Tuning Controls")
+                                vocal_pitch_slider = gr.Slider(minimum=-12, maximum=12, step=1, value=0, label="Vocal Pitch Shift (semitones)")
+                                vocal_speed_slider = gr.Slider(minimum=0.5, maximum=2.0, step=0.05, value=1.0, label="Local Time-Stretching (Speed multiplier)")
+                                
+                                # Placeholders for old sliders to preserve backward-compatibility with handlers
+                                with gr.Group(visible=False):
+                                    start_sel = gr.Number(label="Start", value=0.0)
+                                    dur_sel = gr.Number(label="Dur", value=1.0)
+                                    pitch_sel = gr.Number(label="Pitch Legacy", value=0)
+                                    vol_sel = gr.Number(label="Vol Legacy", value=1.0)
+                                    minus_p_s = gr.Button("➖")
+                                    plus_p_s = gr.Button("➕")
+                                    minus_v_s = gr.Button("➖")
+                                    plus_v_s = gr.Button("➕")
+                                    mode_studio = gr.Radio(["Hybrid 🔀", "Online 🌐", "AI-Mode 🤖", "Offline 💾", "Espeak 🔊", "AI-First 🚀"], value="Hybrid 🔀", label="Synthesis Strategy")
+                                    engine_studio = gr.Radio(["Standard", "Optimized"], value="Standard", label="Local Engine (Offline Only)")
+                                    mode_info = gr.Markdown("🔀 Hybrid Strategy: Cloud first with Local fallback.")
+                                    strip_spk_check = gr.Checkbox(label="✂️ Strip Names", value=True)
+                                    safe_mode_check = gr.Checkbox(label="🛡️ Safe Text", value=True)
+                                    librosa_studio = gr.Checkbox(label="🎹 HQ Stretching", value=True)
+                                    no_scale_check = gr.Checkbox(label="🔕 Raw Length", value=False)
+                                    preview_btn = gr.Button("👂 Preview")
+                                    render_btn = gr.Button("🚀 RENDER")
+                                    legacy_assignment_ui = gr.Column()
+                                    ai_first_ui = gr.Column()
+
+                                with gr.Row():
+                                    apply_btn = gr.Button("✅ Update Line Text", variant="secondary", scale=1)
+                                    apply_multipliers_btn = gr.Button("🔊 Apply Vocal Multiplier & Preview", variant="primary", scale=2)
+                                with gr.Row():
+                                    regenerate_btn = gr.Button("🔄 Regenerate Selected Voice Segment", variant="primary", scale=2)
+                                with gr.Row():
+                                    close_dsp_btn = gr.Button("❌ Close Tuning Panel", variant="secondary", scale=1)
+                                    reset_voice_btn = gr.Button("🔄 Reset Timeline Settings", scale=1)
+                                    export_srt_btn = gr.Button("📄 Export Subtitles (SRT)", scale=1)
+                    
+                    # Bind dsp_tuning_popup toggle clicks
+                    open_dsp_btn.click(
+                        lambda: gr.update(visible=True),
+                        None,
+                        [dsp_tuning_popup],
+                        queue=False
+                    )
+                    close_dsp_btn.click(
+                        lambda: gr.update(visible=False),
+                        None,
+                        [dsp_tuning_popup],
+                        queue=False
+                    )
+                    
+                    gr.Markdown("### Step 2 — Unified Dubbing Timeline Board")
+                    with gr.Group():
+                        srt_table = gr.Dataframe(
+                            headers=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"],
+                            interactive=True,
+                            label="Timeline Editor (Double-click to modify timing, text, or scene mappings directly!)"
+                        )
+                    
+                    gr.Markdown("### Step 3 — Timeline Editorial Tools")
+                    with gr.Group():
+                        with gr.Row():
+                            apply_all_btn = gr.Button("✨ Apply Settings to ALL")
+                            conform_studio_btn = gr.Button("✍️ Conform Subtitles to Voice", variant="primary")
+                            auto_alt_btn = gr.Button("🔀 Alternate Speakers", visible=False)
+                            auto_spk_btn = gr.Button("👤 Auto Speaker Detect", visible=False)
+                        with gr.Row():
+                            save_proj_btn = gr.Button("💾 Save Project State", scale=2)
+                            proj_out = gr.DownloadButton("📥 Download Timeline File", visible=False, scale=2)
+                    
+                    with gr.Accordion("🎬 Scene Grouper", open=False):
+                        gr.Markdown("Assign a specific Scene ID to a range of consecutive lines quickly.")
+                        with gr.Row():
+                            grouper_start = gr.Number(label="Start Line", value=1, precision=0, scale=1)
+                            grouper_end = gr.Number(label="End Line", value=5, precision=0, scale=1)
+                            grouper_scene_id = gr.Textbox(label="Scene ID", placeholder="e.g. Scene_1", scale=2)
+                            grouper_apply_btn = gr.Button("🎬 Group as Scene", variant="secondary", scale=1)
+                        grouper_status = gr.Markdown("Ready.")
+                        
+                    gr.Markdown("### Step 4 — Timeline Mastering")
+                    with gr.Group():
+                        with gr.Accordion("Audio Settings & Backing Tracks", open=False):
+                            with gr.Row():
+                                format_studio = gr.Radio(["WAV", "MP3"], value="WAV", label="Export Audio Format")
+                                cinematic_blend = gr.Checkbox(label="Cinematic Blend Mode (Allow natural overlapping of lines, no strict cutting-off)", value=True)
+                            with gr.Row():
+                                bgm_studio = gr.File(label="Background Music (BGM)", height=100)
+                                bgm_vol = gr.Slider(0.0, 1.0, 0.1, label="BGM Volume")
+                        with gr.Row():
+                            compile_timeline_btn = gr.Button("🚀 COMPILE DUBBED MASTER MIXDOWN", variant="primary")
+                        studio_audio_out = gr.Audio(label="Dubbed Master Track Playback", type="filepath")
+
+            with gr.Tab("🎞️ Video Prompter (ဗီဒီယိုညွှန်ကြားချက်ထုတ်စနစ်)"):
+                gr.Markdown("### 1. Generate Scene Video Prompts & Recaps")
+                gr.Markdown("Groups your Dubbing Studio lines by `Scene ID` and automatically generates Video Generation prompts and narrative recaps based on the original audio emotions.")
+                with gr.Group():
+                    with gr.Row():
+                        recap_lang_sel = gr.Dropdown(["Myanmar", "English", "Thai", "Chinese"], value="Myanmar", label="Recap Language")
+                        gen_scene_btn = gr.Button("🎬 Generate Prompts for Scenes", variant="primary")
+                        gen_recap_btn = gr.Button("🎙️ Generate Scene Recap", variant="secondary")
+                    
+                    with gr.Accordion("🎬 Scene Analysis System Prompts", open=False):
+                        prompter_prompt = gr.Textbox(
+                            label="Video Prompter System Prompt Instructions",
+                            lines=4,
+                            value=service.get_ai_config("gemini", scope="prompter").get("system_prompt", ""),
+                            placeholder="Rules for scene analysis and video prompt/recap generation..."
+                        )
+                        with gr.Row():
+                            save_prompter_prompt_btn = gr.Button("💾 Save Prompt", variant="secondary", size="sm")
+                            reset_prompter_prompt_btn = gr.Button("🔄 Reset to Default", variant="stop", size="sm")
+                
+                with gr.Group():
+                    recap_audio_out = gr.Audio(label="🎙️ Recap Playback (Latest Scene)", type="filepath")
+                    prompter_table = gr.Dataframe(headers=["Scene", "AI Video Prompt", "AI Narrative Recap", "AI Emotion Tags"], interactive=True)
+                    prompter_status = gr.Markdown("Assign Scene IDs in the Dubbing Studio or in the board below then click Generate.")
+                    with gr.Row():
+                        export_prompts_txt = gr.Button("💾 Export to TXT / Copy to Clipboard")
+                        export_prompts_json = gr.Button("💾 Export to JSON")
+                        export_package_btn = gr.Button("📦 Export Production Package", variant="primary")
+                    export_package_file = gr.File(label="⬇️ Download Production Package (ZIP)", visible=False)
+                
+                gr.Markdown("### 2. Unified Dubbing Timeline Board")
+                gr.Markdown("Double-click the 'Scene' column to assign Scene IDs to your lines directly, then click 'Save Timeline State' to persist changes.")
+                with gr.Group():
+                    prompter_srt_table = gr.Dataframe(
+                        headers=["Scene", "Line", "Text", "Persona", "Start", "Dur", "Voice"],
+                        interactive=True,
+                        label="Unified Dubbing Timeline Board (Double-click to modify timing, text, or scene mappings directly!)"
+                    )
+                    with gr.Row():
+                        prompter_save_btn = gr.Button("💾 Save Timeline State", variant="primary")
+
+            with gr.Tab("🎞️ Video Processing (ဗီဒီယိုပေါင်းစပ်စတူဒီယို)"):
+                gr.Markdown("### 🎞️ Native Rust-Powered Video Compositing Studio")
+                gr.Markdown("Conforms and compiles final cinematic releases at bare-metal speeds by leveraging PyO3 asynchronous bindings.")
+                
+                # --- COBALT WEB MEDIA INGESTION ACCORDION (VIDEO COMPOSITING) ---
+                with gr.Accordion("🌐 အင်တာနက်မှ ဗီဒီယို တိုက်ရိုက်ရယူရန် (Download Video from Web Link)", open=False):
+                    gr.Markdown("YouTube, TikTok, Vimeo စသည့် လင့်ခ်များမှ ဗီဒီယိုဖိုင်များကို ဒေါင်းလုဒ်လုပ်ကာ အောက်ပါ Video Source ထဲသို့ တိုက်ရိုက် ထည့်သွင်းနိုင်ပါသည်။")
+                    with gr.Row():
+                        cobalt_vid_url_input = gr.Textbox(
+                            label="🌐 ဗီဒီယို လင့်ခ် (Video Link)", 
+                            placeholder="https://www.youtube.com/watch?v=..."
+                        )
+                        cobalt_vid_api_setting = gr.Textbox(
+                            label="Cobalt Service API Node", 
+                            value="https://api.dl.woof.monster", 
+                            placeholder="https://api.dl.woof.monster",
+                            info="Local Docker သို့မဟုတ် Public Cobalt server ကို သတ်မှတ်ပါ"
+                        )
+                    with gr.Row():
+                        cobalt_vid_download_btn = gr.Button("📥 ဗီဒီယို တိုက်ရိုက်ဒေါင်းလုဒ်လုပ်မည် (Ingest Video)", variant="secondary")
+                    cobalt_vid_download_status = gr.Markdown("Ready to ingest video.")
+
+                def ingest_video_via_cobalt(url, api_node, progress=gr.Progress()):
+                    try:
+                        import os
+                        from tts_cobalt import CobaltDownloader
+                        downloader = CobaltDownloader(api_url=api_node)
+                        
+                        # Determine paths
+                        cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tts_output", "cache")
+                        
+                        def update_gradio_progress(pct, text):
+                            progress(pct, desc=text)
+                            
+                        success, result_path = downloader.download_media(
+                            media_url=url,
+                            output_dir=cache_dir,
+                            is_audio_only=False,
+                            progress_callback=update_gradio_progress
+                        )
+                        
+                        if success:
+                            return result_path, f"### ✅ Video Ingestion Complete!\nSaved locally to: `{os.path.basename(result_path)}`\nFile is loaded below in the Original Video File Source uploader!"
+                        else:
+                            return None, f"### ❌ Ingestion Failed!\nError: {result_path}"
+                            
+                    except Exception as e:
+                        return None, f"### ❌ Client Execution Error!\nDetails: {str(e)}"
+
+                with gr.Row():
+                    with gr.Column(scale=1):
+                        with gr.Group():
+                            gr.Markdown("#### 📹 Source Media Inputs")
+                            vid_input = gr.Video(label="📹 Original Video File Source", sources=["upload"])
+                            aud_input = gr.Audio(label="🎙️ Dubbed Audio File Source (WAV)", type="filepath")
+                            sub_input = gr.File(label="📄 Myanmar Subtitles File (SRT)", file_types=[".srt"])
+
+                            cobalt_vid_download_btn.click(
+                                fn=ingest_video_via_cobalt,
+                                inputs=[cobalt_vid_url_input, cobalt_vid_api_setting],
+                                outputs=[vid_input, cobalt_vid_download_status]
+                            )
+                        
+                        with gr.Group():
+                            gr.Markdown("#### ⚙️ Video Render Settings")
+                            burn_subs_chk = gr.Checkbox(label="🔥 Burn Subtitles onto Video (Hardsub)", value=True)
+                            video_preset = gr.Dropdown(
+                                label="⚡ Render Encoding Speed Preset",
+                                choices=["ultrafast", "superfast", "veryfast", "medium", "slow"],
+                                value="veryfast"
+                            )
+                            render_btn = gr.Button("🎬 Compile Final Dubbed Video", variant="primary")
+                        
+                    with gr.Column(scale=1):
+                        with gr.Group():
+                            gr.Markdown("#### 🏆 Output Cinematic Release")
+                            video_output = gr.Video(label="🏆 Final Compiled Cinematic Output", interactive=False)
+                            render_status = gr.Textbox(label="📊 Compilation Status Log", value="Ready", interactive=False)
+
+                def trigger_video_compile(vid, aud, srt, burn, preset):
+                    from tts_utils import trigger_rust_video_mux
+                    out_path, status = trigger_rust_video_mux(vid, aud, srt, burn, preset)
+                    return out_path, status
+
+                render_btn.click(
+                    fn=trigger_video_compile,
+                    inputs=[vid_input, aud_input, sub_input, burn_subs_chk, video_preset],
+                    outputs=[video_output, render_status]
+                )
 
             with gr.Tab("🔊 Audio Processing (အသံလှိုင်းညှိနှိုင်းစနစ်)"):
                 gr.Markdown("### 🔊 Native Rust-Powered Audio DSP & Vocal Equalizer Studio")
@@ -4878,6 +5136,46 @@ def create_ui():
                     outputs=[audio_file_output, audio_status_log]
                 )
 
+            with gr.Tab("🎭 Voice & Persona Test (အသံနှင့် စရိုက်လက္ခဏာ စမ်းသပ်ခန်း)"):
+                gr.Markdown("### 🎭 Voice Character & Persona Audition Sandbox")
+                gr.Markdown("သတ်မှတ်ထားသော အသံဇာတ်ကောင် (Voice Character) နှင့် စရိုက်လက္ခဏာ (Persona) တို့ကို စိတ်ကြိုက် စမ်းသပ်နားဆင်နိုင်သည့် နေရာဖြစ်သည်။ database မှ ဇာတ်ကောင်များကို တိုက်ရိုက်ခေါ်ယူ၍သော်လည်းကောင်း၊ စိတ်ကြိုက်အသံသစ်များ ဖန်တီး၍သော်လည်းကောင်း စမ်းသပ်နိုင်သည်။")
+                
+                with gr.Accordion("📂 Load Character Registry from Database Project", open=True):
+                    with gr.Row():
+                        vp_proj_list = gr.Dropdown(label="Select Project (ပရောဂျက် ရွေးချယ်ရန်)", choices=db_upd.get("choices", []), scale=3)
+                        vp_refresh_btn = gr.Button("🔄", scale=0, min_width=50)
+                        vp_char_list = gr.Dropdown(label="Select Voice Character (ဇာတ်ကောင် ရွေးချယ်ရန်)", choices=[], scale=3, interactive=True)
+                        vp_load_char_btn = gr.Button("🗄️ Load Character Details", variant="primary", scale=1)
+                
+                with gr.Row():
+                    with gr.Column(scale=1):
+                        gr.Markdown("#### ⚙️ Audition Settings (စမ်းသပ်မှု ဆက်တင်များ)")
+                        with gr.Group():
+                            vp_char_name = gr.Textbox(label="Character Name (ဇာတ်ကောင်အမည်)", value="Audition Tester", placeholder="e.g. Elderly Sage")
+                            vp_char_gender = gr.Dropdown(label="Gender (ကျား/မ)", choices=["Male", "Female", "Unknown"], value="Female")
+                            vp_voice = gr.Dropdown(label="Base Voice (အခြေခံအသံ)", choices=CINEMATIC_VOICES + HYBRID_VOICES, value=CINEMATIC_VOICES[0])
+                            vp_persona_preset = gr.Dropdown(label="Vocal Character Persona Preset", choices=PERSONA_PRESETS, value=PERSONA_PRESETS[0])
+                            vp_persona_custom = gr.Textbox(label="Custom Persona Instructions (စိတ်ကြိုက် စရိုက်လက္ခဏာ)", placeholder="Type a custom voice character description (e.g. A feeble old wizard speaking slowly)...", visible=False)
+                            vp_ref_audio = gr.Audio(label="Reference Audio Uploader (cloning style)", type="filepath")
+                            
+                        with gr.Accordion("🏃 DSP & Strategy Adjustments", open=True):
+                            vp_strategy = gr.Radio(["AI-Mode 🤖", "Online Neural 🌐", "Offline Auto 💾"], value="AI-Mode 🤖", label="Synthesis Strategy")
+                            with gr.Row():
+                                vp_speed = gr.Slider(minimum=0.5, maximum=2.0, value=1.0, step=0.1, label="Vocal Speed Stretch")
+                                vp_pitch = gr.Slider(minimum=-8, maximum=8, value=0, step=1, label="Vocal Pitch Shift")
+                                
+                    with gr.Column(scale=1):
+                        gr.Markdown("#### 📝 Audition Script & Output (အသံဖတ်ကြားခြင်းနှင့် ရလဒ်)")
+                        vp_text = gr.Textbox(
+                            label="Test Script Text (စမ်းသပ်ဖတ်ကြားမည့် စာသား - မြန်မာစာလုံး ဦးစားပေး)", 
+                            lines=6, 
+                            value="မင်္ဂလာပါ၊ ကျွန်ုပ်သည် သင့်အတွက် အထူးဒီဇိုင်းပြုလုပ်ထားသော အသံဇာတ်ကောင် ဖြစ်ပါတယ်။ အသံနှင့် စရိုက်လက္ခဏာ စမ်းသပ်မှု အဆင်ပြေပါစေ။"
+                        )
+                        
+                        vp_run_btn = gr.Button("🔊 Test Listen (စမ်းသပ်နားဆင်မည်)", variant="primary", scale=1)
+                        vp_audio_out = gr.Audio(label="🏆 Audition Playback (နားဆင်ရန်)", type="filepath", interactive=False, autoplay=True)
+                        vp_status = gr.Textbox(label="📊 Audition Status Log", value="Ready", interactive=False)
+
             with gr.Tab("🎙️ Quick TTS (အမြန်စာသားမှအသံပြောင်းစနစ်)"):
                 with gr.Accordion("📂 Resume Project from Database", open=False):
                     with gr.Row():
@@ -4896,7 +5194,7 @@ def create_ui():
                     q_persona_preset = gr.Dropdown(label="Vocal Character Persona (Preset)", choices=PERSONA_PRESETS, value=PERSONA_PRESETS[0])
                     q_persona_custom = gr.Textbox(label="Custom Persona Input", placeholder="Type a custom voice character description (e.g. A feeble old wizard...)")
                 quick_btn = gr.Button("🚀 GENERATE", variant="primary")
-                quick_audio_out = gr.Audio(label="Quick Playback", type="filepath")
+                quick_audio_out = gr.Audio(label="Quick Playback", type="filepath", autoplay=True)
                 
                 with gr.Accordion("💾 Save Quick TTS to Database Project", open=False):
                     with gr.Row():
@@ -4926,7 +5224,7 @@ def create_ui():
                             )
                         orchestrate_btn = gr.Button("🚀 Compile Multi-Lingual Speech", variant="primary")
                     with gr.Column(scale=1):
-                        multi_audio_out = gr.Audio(label="🏆 Orchestrated Speech Output", type="filepath", interactive=False)
+                        multi_audio_out = gr.Audio(label="🏆 Orchestrated Speech Output", type="filepath", interactive=False, autoplay=True)
                         multi_status_log = gr.Textbox(label="📊 Orchestration Status Log", value="Ready", interactive=False)
 
                 async def trigger_orchestration(text, mode_str, out_path):
@@ -4979,7 +5277,7 @@ def create_ui():
                 with gr.Row():
                     lab_style = gr.Dropdown(["Cinematic", "Whisper", "Excited", "Professional", "Reflective"], value="Cinematic", label="Gemini Emotional Intent")
                     lab_btn = gr.Button("🔮 SYNTHESIZE EMOTION", variant="primary")
-                lab_out = gr.Audio(label="Generated Myanmar Voice (Cloned Style)", type="filepath")
+                lab_out = gr.Audio(label="Generated Myanmar Voice (Cloned Style)", type="filepath", autoplay=True)
                 gr.Markdown("> **Note:** This mode uses Gemini 3.1 Flash's native audio-to-audio understanding to bridge the emotional gap between the reference and the target language.")
                 
                 with gr.Accordion("🎭 AI Vocal Emotion Prompt Tuning", open=False):
@@ -4992,46 +5290,6 @@ def create_ui():
                     with gr.Row():
                         save_lab_prosody_prompt_btn = gr.Button("💾 Save Prompt", variant="secondary", size="sm")
                         reset_lab_prosody_prompt_btn = gr.Button("🔄 Reset to Default", variant="stop", size="sm")
-
-            with gr.Tab("🎭 Voice & Persona Test (အသံနှင့် စရိုက်လက္ခဏာ စမ်းသပ်ခန်း)"):
-                gr.Markdown("### 🎭 Voice Character & Persona Audition Sandbox")
-                gr.Markdown("သတ်မှတ်ထားသော အသံဇာတ်ကောင် (Voice Character) နှင့် စရိုက်လက္ခဏာ (Persona) တို့ကို စိတ်ကြိုက် စမ်းသပ်နားဆင်နိုင်သည့် နေရာဖြစ်သည်။ database မှ ဇာတ်ကောင်များကို တိုက်ရိုက်ခေါ်ယူ၍သော်လည်းကောင်း၊ စိတ်ကြိုက်အသံသစ်များ ဖန်တီး၍သော်လည်းကောင်း စမ်းသပ်နိုင်သည်။")
-                
-                with gr.Accordion("📂 Load Character Registry from Database Project", open=True):
-                    with gr.Row():
-                        vp_proj_list = gr.Dropdown(label="Select Project (ပရောဂျက် ရွေးချယ်ရန်)", choices=db_upd.get("choices", []), scale=3)
-                        vp_refresh_btn = gr.Button("🔄", scale=0, min_width=50)
-                        vp_char_list = gr.Dropdown(label="Select Voice Character (ဇာတ်ကောင် ရွေးချယ်ရန်)", choices=[], scale=3, interactive=True)
-                        vp_load_char_btn = gr.Button("🗄️ Load Character Details", variant="primary", scale=1)
-                
-                with gr.Row():
-                    with gr.Column(scale=1):
-                        gr.Markdown("#### ⚙️ Audition Settings (စမ်းသပ်မှု ဆက်တင်များ)")
-                        with gr.Group():
-                            vp_char_name = gr.Textbox(label="Character Name (ဇာတ်ကောင်အမည်)", value="Audition Tester", placeholder="e.g. Elderly Sage")
-                            vp_char_gender = gr.Dropdown(label="Gender (ကျား/မ)", choices=["Male", "Female", "Unknown"], value="Female")
-                            vp_voice = gr.Dropdown(label="Base Voice (အခြေခံအသံ)", choices=CINEMATIC_VOICES + HYBRID_VOICES, value=CINEMATIC_VOICES[0])
-                            vp_persona_preset = gr.Dropdown(label="Vocal Character Persona Preset", choices=PERSONA_PRESETS, value=PERSONA_PRESETS[0])
-                            vp_persona_custom = gr.Textbox(label="Custom Persona Instructions (စိတ်ကြိုက် စရိုက်လက္ခဏာ)", placeholder="Type a custom voice character description (e.g. A feeble old wizard speaking slowly)...", visible=False)
-                            vp_ref_audio = gr.Audio(label="Reference Audio Uploader (cloning style)", type="filepath")
-                            
-                        with gr.Accordion("🏃 DSP & Strategy Adjustments", open=True):
-                            vp_strategy = gr.Radio(["AI-Mode 🤖", "Online Neural 🌐", "Offline Auto 💾"], value="AI-Mode 🤖", label="Synthesis Strategy")
-                            with gr.Row():
-                                vp_speed = gr.Slider(minimum=0.5, maximum=2.0, value=1.0, step=0.1, label="Vocal Speed Stretch")
-                                vp_pitch = gr.Slider(minimum=-8, maximum=8, value=0, step=1, label="Vocal Pitch Shift")
-                                
-                    with gr.Column(scale=1):
-                        gr.Markdown("#### 📝 Audition Script & Output (အသံဖတ်ကြားခြင်းနှင့် ရလဒ်)")
-                        vp_text = gr.Textbox(
-                            label="Test Script Text (စမ်းသပ်ဖတ်ကြားမည့် စာသား - မြန်မာစာလုံး ဦးစားပေး)", 
-                            lines=6, 
-                            value="မင်္ဂလာပါ၊ ကျွန်ုပ်သည် သင့်အတွက် အထူးဒီဇိုင်းပြုလုပ်ထားသော အသံဇာတ်ကောင် ဖြစ်ပါတယ်။ အသံနှင့် စရိုက်လက္ခဏာ စမ်းသပ်မှု အဆင်ပြေပါစေ။"
-                        )
-                        
-                        vp_run_btn = gr.Button("🔊 Test Listen (စမ်းသပ်နားဆင်မည်)", variant="primary", scale=1)
-                        vp_audio_out = gr.Audio(label="🏆 Audition Playback (နားဆင်ရန်)", type="filepath", interactive=False)
-                        vp_status = gr.Textbox(label="📊 Audition Status Log", value="Ready", interactive=False)
 
             with gr.Tab("⚙️ System (စနစ်ပိုင်းဆိုင်ရာဆက်တင်)"):
                 health_out = gr.Markdown(service.get_status())
@@ -5141,20 +5399,21 @@ def create_ui():
                 df.at[i, "Voice"] = v
             return df, f"🔀 Alternated between {len(voices)} voices."
 
-        mode_studio.change(update_studio_mode_ui, [mode_studio], [voice_sel, mode_info, engine_studio, ref_audio_studio, bulk_prosody_area, legacy_assignment_ui, ai_first_ui])
-        mode_q.change(update_voice_choices, [mode_q], [voice_q, info_out, engine_q, ai_persona_row_q]) 
+        mode_studio.change(update_studio_mode_ui, [mode_studio], [voice_sel, mode_info, engine_studio, ref_audio_studio, bulk_prosody_area, legacy_assignment_ui, ai_first_ui], queue=False)
+        mode_q.change(update_voice_choices, [mode_q], [voice_q, info_out, engine_q, ai_persona_row_q], queue=False) 
         
         # Cast Mode Toggle
         def toggle_cast_mode(mode):
             is_single = (mode == "Single Character")
             return gr.update(visible=is_single), gr.update(visible=not is_single)
-        cast_mode_toggle.change(toggle_cast_mode, [cast_mode_toggle], [single_char_group, multi_char_group])
+        cast_mode_toggle.change(toggle_cast_mode, [cast_mode_toggle], [single_char_group, multi_char_group], queue=False)
         
 
         line_sel.change(
             service.on_line_selection, 
             [line_sel, srt_table], 
-            [voice_sel, pitch_sel, vocal_pitch_slider, start_sel, dur_sel, text_edit, vol_sel, vocal_speed_slider, ref_audio_studio, persona_edit, dubbed_audio_studio, as_spoken_preview]
+            [voice_sel, pitch_sel, vocal_pitch_slider, start_sel, dur_sel, text_edit, vol_sel, vocal_speed_slider, ref_audio_studio, persona_edit, dubbed_audio_studio, as_spoken_preview],
+            queue=False
         )
         apply_btn.click(service.apply_voice_assignment, [srt_table, line_sel, voice_sel, pitch_sel, start_sel, dur_sel, text_edit, vol_sel, vocal_speed_slider, ref_audio_studio, persona_edit], [srt_table, info_out])
         
@@ -5172,14 +5431,14 @@ def create_ui():
         bulk_prosody_btn.click(service.bulk_link_prosody, [srt_table, bulk_prosody_input], [srt_table, bulk_prosody_status])
         
         # Steppers for Studio
-        minus_p_s.click(lambda x: x-1, [pitch_sel], [pitch_sel])
-        plus_p_s.click(lambda x: x+1, [pitch_sel], [pitch_sel])
-        minus_v_s.click(lambda x: round(x-0.1, 1), [vol_sel], [vol_sel])
-        plus_v_s.click(lambda x: round(x+0.1, 1), [vol_sel], [vol_sel])
+        minus_p_s.click(lambda x: x-1, [pitch_sel], [pitch_sel], queue=False)
+        plus_p_s.click(lambda x: x+1, [pitch_sel], [pitch_sel], queue=False)
+        minus_v_s.click(lambda x: round(x-0.1, 1), [vol_sel], [vol_sel], queue=False)
+        plus_v_s.click(lambda x: round(x+0.1, 1), [vol_sel], [vol_sel], queue=False)
         # Translation Integration
         
         export_srt_btn.click(service.export_srt, [srt_table], [proj_out, info_out])
-        export_srt_btn.click(lambda: gr.update(visible=True), None, proj_out)
+        export_srt_btn.click(lambda: gr.update(visible=True), None, proj_out, queue=False)
         
         srt_file.change(service.on_srt_upload, [srt_file], [studio_area, srt_table, line_sel, info_out])
         apply_all_btn.click(apply_all, [srt_table, voice_sel, pitch_sel, vol_sel, persona_edit], [srt_table, info_out])
@@ -5201,17 +5460,17 @@ def create_ui():
             return path, msg, df
 
         save_proj_btn.click(save_and_sync_dubbing, srt_table, [proj_out, info_out, prompter_srt_table])
-        save_proj_btn.click(lambda: gr.update(visible=True), None, proj_out)
+        save_proj_btn.click(lambda: gr.update(visible=True), None, proj_out, queue=False)
 
         prompter_save_btn.click(save_and_sync_prompter, prompter_srt_table, [proj_out, info_out, srt_table])
-        prompter_save_btn.click(lambda: gr.update(visible=True), None, proj_out)
+        prompter_save_btn.click(lambda: gr.update(visible=True), None, proj_out, queue=False)
 
-        proj_file_q.change(service.load_project, [proj_file_q, srt_table], [srt_table, info_out])
-        refresh_proj_btn.click(lambda: service.list_db_projects()[1], None, [db_proj_list])
-        load_db_btn.click(service.load_from_db, [db_proj_list, srt_table], [srt_table, info_out, line_sel, studio_area, prompter_table, recap_audio_out])
-        srt_table.change(service.sync_table_to_state, [srt_table], [info_out])
+        proj_file_q.change(service.load_project, [proj_file_q, srt_table], [srt_table, info_out], queue=False)
+        refresh_proj_btn.click(lambda: service.list_db_projects()[1], None, [db_proj_list], queue=False)
+        load_db_btn.click(service.load_from_db, [db_proj_list, srt_table], [srt_table, info_out, line_sel, studio_area, prompter_table, recap_audio_out], queue=False)
+        srt_table.change(service.sync_table_to_state, [srt_table], [info_out], queue=False)
         
-        mode_studio.change(service.update_studio_mode, [mode_studio], [engine_studio, persona_edit, ref_audio_studio, mode_info, voice_sel])
+        mode_studio.change(service.update_studio_mode, [mode_studio], [engine_studio, persona_edit, ref_audio_studio, mode_info, voice_sel], queue=False)
         
         preview_btn.click(service.synthesize_studio_preview, [srt_table, srt_file, bgm_studio, engine_studio, format_studio, bgm_vol, mode_studio, strip_spk_check, safe_mode_check, librosa_studio, no_scale_check, line_sel], [studio_audio_out, info_out, hist_table])
         render_btn.click(service.synthesize_studio, [srt_table, srt_file, bgm_studio, engine_studio, format_studio, bgm_vol, mode_studio, strip_spk_check, safe_mode_check, librosa_studio, no_scale_check], [studio_audio_out, info_out, hist_table])
@@ -5229,30 +5488,39 @@ def create_ui():
         gen_recap_btn.click(service.run_prompter_analysis, [prompter_srt_table, recap_lang_sel], [prompter_table, prompter_status, recap_audio_out])
         export_prompts_txt.click(service.export_prompts_to_txt, [prompter_table], [prompter_status])
         export_prompts_json.click(service.export_prompts_to_json, [prompter_table], [prompter_status])
-        export_package_btn.click(service.export_production_package, [prompter_table], [export_package_file, prompter_status])
+        export_package_btn.click(
+            lambda: (gr.update(visible=False), "⏳ Compiling dubbed mixdown and generating production ZIP package... Please wait."),
+            None,
+            [export_package_file, prompter_status],
+            queue=False
+        ).then(
+            service.export_production_package,
+            [prompter_table],
+            [export_package_file, prompter_status]
+        )
 
         # Multi-page Loaders (Strict Responsibility)
         # Quick TTS & Prosody Lab: Load only for reference or single-line context
         # Multi-page Loaders (Strict Responsibility)
-        q_load_btn.click(service.load_for_quick_tts, [q_proj_list], [input_text, info_out])
-        t_load_btn.click(service.load_for_transcription, [t_proj_list], [txc_file, txc_status, txc_table, txc_area])
-        p_load_btn.click(service.load_for_prosody, [p_proj_list], [lab_ref, info_out, lab_text, lab_source_text, lab_voice, p_line_sel])
-        p_line_sel.change(service.on_prosody_line_change, [p_line_sel], [lab_ref, lab_text, lab_source_text, lab_voice, lab_lang_status])
-        lab_text.change(service.check_myanmar, [lab_text], [lab_lang_status])
+        q_load_btn.click(service.load_for_quick_tts, [q_proj_list], [input_text, info_out], queue=False)
+        t_load_btn.click(service.load_for_transcription, [t_proj_list], [txc_file, txc_status, txc_table, txc_area], queue=False)
+        p_load_btn.click(service.load_for_prosody, [p_proj_list], [lab_ref, info_out, lab_text, lab_source_text, lab_voice, p_line_sel], queue=False)
+        p_line_sel.change(service.on_prosody_line_change, [p_line_sel], [lab_ref, lab_text, lab_source_text, lab_voice, lab_lang_status], queue=False)
+        lab_text.change(service.check_myanmar, [lab_text], [lab_lang_status], queue=False)
 
         # Translator: Strictly for Neural Translation tasks
-        refresh_trl_btn.click(lambda: service.list_db_projects()[1], None, [trl_proj_list])
-        load_trl_btn.click(service.load_for_translation, [trl_proj_list], [trl_table, info_out, trl_area])
+        refresh_trl_btn.click(lambda: service.list_db_projects()[1], None, [trl_proj_list], queue=False)
+        load_trl_btn.click(service.load_for_translation, [trl_proj_list], [trl_table, info_out, trl_area], queue=False)
         bulk_translate_btn.click(service.bulk_translate_gemini, [trl_table, trl_gemini_key, enable_multimodal_context], [trl_table, info_out])
         quick_trl_btn.click(service.translate_one_line, [quick_in], [quick_out])
-        save_trl_btn.click(service.save_translations, [trl_table], [info_out])
+        save_trl_btn.click(service.save_translations, [trl_table], [info_out], queue=False)
 
         # ── AI-FIRST & DECOUPLED STUDIO EVENT HANDLERS ──
         # Custom Actor preset/custom prompt visibility
         def on_preset_change(val):
-            return gr.update(visible=(val == "Custom Prompt"))
-        cast_persona_preset.change(on_preset_change, [cast_persona_preset], [cast_persona_custom])
-        new_actor_preset.change(on_preset_change, [new_actor_preset], [new_actor_custom])
+            return gr.update(visible=(val == "Custom Prompt"), interactive=True)
+        cast_persona_preset.change(on_preset_change, [cast_persona_preset], [cast_persona_custom], queue=False)
+        new_actor_preset.change(on_preset_change, [new_actor_preset], [new_actor_custom], queue=False)
 
         # Intelligent Gender & AI Voice Alignment (ကျား/မ နှင့် AI အသံ တိုက်ရိုက်ချိတ်ဆက်မှုစနစ်)
         def on_voice_change_gender_match(voice):
@@ -5277,14 +5545,14 @@ def create_ui():
                     return "Puck 🤖"
             return gr.update()
 
-        cast_voice_dropdown.change(on_voice_change_gender_match, [cast_voice_dropdown], [cast_actor_gender])
-        cast_actor_gender.change(on_gender_change_voice_match, [cast_actor_gender, cast_voice_dropdown], [cast_voice_dropdown])
+        cast_voice_dropdown.input(on_voice_change_gender_match, [cast_voice_dropdown], [cast_actor_gender], queue=False)
+        cast_actor_gender.input(on_gender_change_voice_match, [cast_actor_gender, cast_voice_dropdown], [cast_voice_dropdown], queue=False)
 
-        new_actor_voice.change(on_voice_change_gender_match, [new_actor_voice], [new_actor_gender])
-        new_actor_gender.change(on_gender_change_voice_match, [new_actor_gender, new_actor_voice], [new_actor_voice])
+        new_actor_voice.input(on_voice_change_gender_match, [new_actor_voice], [new_actor_gender], queue=False)
+        new_actor_gender.input(on_gender_change_voice_match, [new_actor_gender, new_actor_voice], [new_actor_voice], queue=False)
 
-        vp_voice.change(on_voice_change_gender_match, [vp_voice], [vp_char_gender])
-        vp_char_gender.change(on_gender_change_voice_match, [vp_char_gender, vp_voice], [vp_voice])
+        vp_voice.input(on_voice_change_gender_match, [vp_voice], [vp_char_gender], queue=False)
+        vp_char_gender.input(on_gender_change_voice_match, [vp_char_gender, vp_voice], [vp_voice], queue=False)
 
         # Selection of actor in Character Registry
         def select_actor(evt: gr.SelectData, registry):
@@ -5333,17 +5601,83 @@ def create_ui():
             [character_registry_table, review_table, info_out]
         )
 
-        # Row selection listener for Review Board
+        # ── actor_radio: Quick-Cast Radio in Step 2 ──
+        # Refresh radio choices whenever the Registry table changes
+        def refresh_actor_radio(registry_df):
+            if registry_df is None or registry_df.empty:
+                return gr.update(choices=[], value=None)
+            names = []
+            for _, row in registry_df.iterrows():
+                name = str(row.get("Name", "")).strip()
+                voice = str(row.get("Voice", "")).strip()
+                gender = str(row.get("Gender", "")).strip()
+                gender_icon = "♀" if gender.lower() == "female" else ("♂" if gender.lower() == "male" else "·")
+                if name:
+                    names.append(f"{gender_icon} {name}  [{voice}]")
+            return gr.update(choices=names, value=names[0] if names else None)
+
+        character_registry_table.change(
+            refresh_actor_radio,
+            [character_registry_table],
+            [actor_radio],
+            queue=False
+        )
+
+        # When user picks a radio option, sync cast_actor_name (strip the label decoration)
+        def on_actor_radio_select(choice):
+            if not choice:
+                return ""
+            # Format is "♀ Name  [Voice]" — extract the Name part
+            try:
+                name = choice.split("  [")[0].strip()
+                # Remove gender icon prefix (first char + space)
+                name = name[2:].strip() if len(name) > 2 else name
+            except Exception:
+                name = choice
+            return name
+
+        actor_radio.change(
+            on_actor_radio_select,
+            [actor_radio],
+            [cast_actor_name],
+            queue=False
+        )
+
+
+        # Row selection listener for Review Board (single-click fallback)
         def select_review_line(evt: gr.SelectData):
             row = evt.index[0]
             return row, f"L{row+1}"
-            
+
         review_table.select(
             select_review_line,
             None,
-            [selected_line_idx, selected_line_txt]
+            [selected_line_idx, selected_line_txt],
+            queue=False
         )
-        
+
+        # Checkbox batch-selection display: update selected_line_txt when Select column changes
+        def update_selected_lines_display(df):
+            if df is None or df.empty or "Select" not in df.columns:
+                return "None Selected"
+            checked = []
+            for idx, row in df.iterrows():
+                val = row["Select"]
+                if val is True or str(val).lower() == "true" or val == 1 or val == 1.0:
+                    checked.append(f"L{idx+1}")
+            if not checked:
+                return "None Selected"
+            if len(checked) == 1:
+                return checked[0]
+            return f"{', '.join(checked)}  ({len(checked)} lines selected)"
+
+        review_table.change(
+            update_selected_lines_display,
+            [review_table],
+            [selected_line_txt],
+            queue=False
+        )
+
         # Assign Actor to Line click handler
         assign_actor_line_btn.click(
             service.assign_actor_to_line,
@@ -5358,11 +5692,124 @@ def create_ui():
             [character_registry_table, review_table, info_out]
         )
 
+        # Voice Audition buttons (main audition section)
+        def set_aoede(): return "Aoede", "⏳ Preparing/playing Aoede voice preview..."
+        def set_kore(): return "Kore", "⏳ Preparing/playing Kore voice preview..."
+        def set_puck(): return "Puck", "⏳ Preparing/playing Puck voice preview..."
+        def set_charon(): return "Charon", "⏳ Preparing/playing Charon voice preview..."
+        def set_fenrir(): return "Fenrir", "⏳ Preparing/playing Fenrir voice preview..."
+
+        btn_aoede.click(
+            set_aoede, None, [current_audition_voice, aia_audition_status], queue=False
+        ).then(service.play_audition_voice_ui, [current_audition_voice], [aia_audition_player, aia_audition_status])
+        btn_kore.click(
+            set_kore, None, [current_audition_voice, aia_audition_status], queue=False
+        ).then(service.play_audition_voice_ui, [current_audition_voice], [aia_audition_player, aia_audition_status])
+        btn_puck.click(
+            set_puck, None, [current_audition_voice, aia_audition_status], queue=False
+        ).then(service.play_audition_voice_ui, [current_audition_voice], [aia_audition_player, aia_audition_status])
+        btn_charon.click(
+            set_charon, None, [current_audition_voice, aia_audition_status], queue=False
+        ).then(service.play_audition_voice_ui, [current_audition_voice], [aia_audition_player, aia_audition_status])
+        btn_fenrir.click(
+            set_fenrir, None, [current_audition_voice, aia_audition_status], queue=False
+        ).then(service.play_audition_voice_ui, [current_audition_voice], [aia_audition_player, aia_audition_status])
+
+        # ── Proposal Popup: Inline Audition Buttons ──
+        # Helper: set proposal_audition_voice state + instant status, then play audio
+        def set_proposal_voice(name):
+            VOICE_LABEL = {
+                "Aoede": "Aoede (Female)", "Kore": "Kore (Female)",
+                "Puck": "Puck (Male)", "Charon": "Charon (Male)", "Fenrir": "Fenrir (Male)"
+            }
+            label = VOICE_LABEL.get(name, name)
+            return name, gr.update(visible=True), f"⏳ Preparing {label} preview..."
+
+        def make_proposal_audition_click(voice_name):
+            return lambda: set_proposal_voice(voice_name)
+
+        for p_btn, v_name in [
+            (proposal_btn_aoede,  "Aoede"),
+            (proposal_btn_kore,   "Kore"),
+            (proposal_btn_puck,   "Puck"),
+            (proposal_btn_charon, "Charon"),
+            (proposal_btn_fenrir, "Fenrir"),
+        ]:
+            p_btn.click(
+                make_proposal_audition_click(v_name),
+                None,
+                [proposal_audition_voice, proposal_audition_player, proposal_audition_status],
+                queue=False
+            ).then(
+                service.play_audition_voice_ui,
+                [proposal_audition_voice],
+                [proposal_audition_player, proposal_audition_status]
+            )
+
+        # Capture selected row in proposal table
+        def select_proposal_row(evt: gr.SelectData):
+            row = evt.index[0]
+            voice_choices = ["Aoede 🤖", "Kore 🤖", "Puck 🤖", "Charon 🤖", "Fenrir 🤖"]
+            return row, f"▶ Row {row+1} selected. Audition a voice, then click 🎯 Apply Voice to Row."
+
+        ai_proposal_table.select(
+            select_proposal_row,
+            None,
+            [proposal_selected_row, proposal_audition_status],
+            queue=False
+        )
+
+        # Apply auditioned voice to the selected proposal row
+        def apply_voice_to_proposal_row(df, row_idx, voice_name):
+            import pandas as pd
+            if df is None or df.empty:
+                return df, "❌ Proposal table is empty."
+            row_idx = int(row_idx)
+            if row_idx < 0 or row_idx >= len(df):
+                return df, "❌ Please select a row in the proposal table first."
+            if not voice_name:
+                return df, "❌ Please audition a voice first."
+            # Normalize: strip emoji suffix the user may have already edited in
+            clean_voice = voice_name.split()[0] if voice_name else "Kore"
+            canonical = f"{clean_voice} 🤖"
+            df = df.copy()
+            df.at[row_idx, "Suggested Voice"] = canonical
+            return df, f"✅ Set row {row_idx+1} ({df.at[row_idx, 'Name']}) → {canonical}"
+
+        proposal_apply_voice_btn.click(
+            apply_voice_to_proposal_row,
+            [ai_proposal_table, proposal_selected_row, proposal_audition_voice],
+            [ai_proposal_table, proposal_audition_status],
+            queue=False
+        )
+
+        # Quick Cast button handler
+        aia_quick_cast_btn.click(
+            service.quick_cast_prep_ui,
+            [current_audition_voice],
+            [add_del_popup, new_actor_voice, new_actor_gender, new_actor_name],
+            queue=False
+        )
+
+        # Manage Custom Actors popup toggle buttons
+        open_char_manager_btn.click(
+            lambda: gr.update(visible=True),
+            None,
+            [add_del_popup],
+            queue=False
+        )
+        close_char_manager_btn.click(
+            lambda: gr.update(visible=False),
+            None,
+            [add_del_popup],
+            queue=False
+        )
+
         # Add & Delete Actor
         add_actor_btn.click(
             service.add_custom_actor,
             [character_registry_table, new_actor_name, new_actor_gender, new_actor_voice, new_actor_preset, new_actor_custom],
-            [character_registry_table, review_table, info_out]
+            [character_registry_table, review_table, info_out, new_actor_name]
         )
         delete_actor_btn.click(
             service.delete_custom_actor,
@@ -5371,16 +5818,32 @@ def create_ui():
         )
 
         # AI-Auto loaders and scan
-        refresh_aia_btn.click(lambda: service.list_db_projects()[1], None, [aia_proj_list])
+        refresh_aia_btn.click(lambda: service.list_db_projects()[1], None, [aia_proj_list], queue=False)
         load_aia_btn.click(
             service.load_for_aia_studio,
             [aia_proj_list],
             [character_registry_table, review_table, aia_studio_area, info_out]
         )
         ai_actor_scan_btn.click(
+            lambda: (pd.DataFrame(columns=["Name", "Gender", "Suggested Voice", "Persona", "Line Indices"]), gr.update(visible=True), "⏳ Gemini is scanning script audio and mapping speaking characters... Please wait (15-20 seconds)."),
+            None,
+            [ai_proposal_table, ai_proposal_popup, info_out],
+            queue=False
+        ).then(
             service.scan_actors_ai_first,
             [review_table],
-            [character_registry_table, review_table, info_out]
+            [ai_proposal_table, ai_proposal_popup, info_out]
+        )
+        close_proposal_btn.click(
+            lambda: gr.update(visible=False),
+            None,
+            [ai_proposal_popup],
+            queue=False
+        )
+        register_proposed_btn.click(
+            service.register_proposed_actors_ui,
+            [ai_proposal_table],
+            [character_registry_table, review_table, ai_proposal_popup, info_out]
         )
         run_ai_first_btn.click(
             service.run_ai_first_batch_ui,
@@ -5394,11 +5857,12 @@ def create_ui():
         )
 
         # Standard Render loaders and render
-        refresh_std_btn.click(lambda: service.list_db_projects()[1], None, [std_proj_list])
+        refresh_std_btn.click(lambda: service.list_db_projects()[1], None, [std_proj_list], queue=False)
         load_std_btn.click(
             service.load_for_std_studio,
             [std_proj_list],
-            [std_review_table, std_studio_area, info_out]
+            [std_review_table, std_studio_area, info_out],
+            queue=False
         )
         run_std_batch_btn.click(
             service.synthesize_studio,
@@ -5407,11 +5871,12 @@ def create_ui():
         )
 
         # Refined Dubbing Studio timeline assembly & vocal multiplier clicks
-        refresh_proj_btn.click(lambda: service.list_db_projects()[1], None, [db_proj_list])
+        refresh_proj_btn.click(lambda: service.list_db_projects()[1], None, [db_proj_list], queue=False)
         load_db_btn.click(
             service.load_from_db_timeline,
             [db_proj_list],
-            [srt_table, info_out, line_sel, studio_area]
+            [srt_table, info_out, line_sel, studio_area],
+            queue=False
         )
         
         apply_multipliers_btn.click(
@@ -5463,11 +5928,12 @@ def create_ui():
         global_refresh_btn.click(
             global_refresh_all,
             None,
-            [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out, hist_table]
+            [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out, hist_table],
+            queue=False
         )
 
         for r_btn in [q_refresh_btn, p_refresh_btn, t_refresh_btn, refresh_trl_btn, refresh_proj_btn, refresh_aia_btn, refresh_std_btn, refresh_btn, vp_refresh_btn]:
-            r_btn.click(global_refresh_all, None, [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out, hist_table])
+            r_btn.click(global_refresh_all, None, [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out, hist_table], queue=False)
 
         txc_btn.click(
             service.run_transcription,
@@ -5500,10 +5966,10 @@ def create_ui():
                             [q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list]):
             btn.click(global_delete_and_refresh, [inp], [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, info_out])
 
-        clear_hist_btn.click(lambda: (service.clear_db_history(), service.get_history_data()), None, [info_out, hist_table])
+        clear_hist_btn.click(lambda: (service.clear_db_history(), service.get_history_data()), None, [info_out, hist_table], queue=False)
         clean_db_btn.click(clean_all_and_refresh, None, [hist_table, db_projects_out, global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, vp_proj_list, info_out])
 
-        save_ai_btn.click(service.save_ai_config, [ai_model, ai_rpm, ai_tpm, ai_rpd, ai_vendor, ai_scope], [ai_status])
+        save_ai_btn.click(service.save_ai_config, [ai_model, ai_rpm, ai_tpm, ai_rpd, ai_vendor, ai_scope], [ai_status], queue=False)
         
         def update_ai_ui(v, s):
             cfg = service.get_ai_config(v, scope=s)
@@ -5515,8 +5981,8 @@ def create_ui():
                 f"Current {s}: {v} ({cfg['model']})"
             )
 
-        ai_vendor.change(update_ai_ui, [ai_vendor, ai_scope], [ai_model, ai_rpm, ai_tpm, ai_rpd, ai_status])
-        ai_scope.change(update_ai_ui, [ai_vendor, ai_scope], [ai_model, ai_rpm, ai_tpm, ai_rpd, ai_status])
+        ai_vendor.change(update_ai_ui, [ai_vendor, ai_scope], [ai_model, ai_rpm, ai_tpm, ai_rpd, ai_status], queue=False)
+        ai_scope.change(update_ai_ui, [ai_vendor, ai_scope], [ai_model, ai_rpm, ai_tpm, ai_rpd, ai_status], queue=False)
         # --- Context-Proximate AI System Prompt Event Handlers ---
         
         # 1. Translation System Prompt
@@ -5527,8 +5993,8 @@ def create_ui():
             prompt, msg = service.reset_ai_prompt("translation")
             return prompt, msg
         
-        save_trl_prompt_btn.click(on_save_trl_prompt, [trl_prompt], [info_out])
-        reset_trl_prompt_btn.click(on_reset_trl_prompt, None, [trl_prompt, info_out])
+        save_trl_prompt_btn.click(on_save_trl_prompt, [trl_prompt], [info_out], queue=False)
+        reset_trl_prompt_btn.click(on_reset_trl_prompt, None, [trl_prompt, info_out], queue=False)
         
         # 2. Prosody System Prompt (Synchronized across AI-Auto and Prosody Lab)
         def on_save_prosody_prompt(prompt):
@@ -5538,11 +6004,11 @@ def create_ui():
             prompt, msg = service.reset_ai_prompt("prosody")
             return prompt, prompt, msg
             
-        save_prosody_prompt_btn.click(on_save_prosody_prompt, [prosody_prompt], [prosody_prompt, lab_prosody_prompt, info_out])
-        reset_prosody_prompt_btn.click(on_reset_prosody_prompt, None, [prosody_prompt, lab_prosody_prompt, info_out])
+        save_prosody_prompt_btn.click(on_save_prosody_prompt, [prosody_prompt], [prosody_prompt, lab_prosody_prompt, info_out], queue=False)
+        reset_prosody_prompt_btn.click(on_reset_prosody_prompt, None, [prosody_prompt, lab_prosody_prompt, info_out], queue=False)
         
-        save_lab_prosody_prompt_btn.click(on_save_prosody_prompt, [lab_prosody_prompt], [prosody_prompt, lab_prosody_prompt, info_out])
-        reset_lab_prosody_prompt_btn.click(on_reset_prosody_prompt, None, [prosody_prompt, lab_prosody_prompt, info_out])
+        save_lab_prosody_prompt_btn.click(on_save_prosody_prompt, [lab_prosody_prompt], [prosody_prompt, lab_prosody_prompt, info_out], queue=False)
+        reset_lab_prosody_prompt_btn.click(on_reset_prosody_prompt, None, [prosody_prompt, lab_prosody_prompt, info_out], queue=False)
         
         # 3. Prompter System Prompt
         def on_save_prompter_prompt(prompt):
@@ -5552,8 +6018,8 @@ def create_ui():
             prompt, msg = service.reset_ai_prompt("prompter")
             return prompt, msg
             
-        save_prompter_prompt_btn.click(on_save_prompter_prompt, [prompter_prompt], [info_out])
-        reset_prompter_prompt_btn.click(on_reset_prompter_prompt, None, [prompter_prompt, info_out])
+        save_prompter_prompt_btn.click(on_save_prompter_prompt, [prompter_prompt], [info_out], queue=False)
+        reset_prompter_prompt_btn.click(on_reset_prompter_prompt, None, [prompter_prompt, info_out], queue=False)
 
         def refresh_ui_handler():
             hist = service.get_history_data()
@@ -5568,26 +6034,30 @@ def create_ui():
         refresh_btn.click(
             refresh_ui_handler,
             None,
-            [hist_table, db_projects_out, db_proj_list, trl_proj_list, q_proj_list, p_proj_list, t_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out]
+            [hist_table, db_projects_out, db_proj_list, trl_proj_list, q_proj_list, p_proj_list, t_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out],
+            queue=False
         )
 
         # --- Voice & Persona Test Tab Event Handlers ---
         vp_proj_list.change(
             service.get_project_characters,
             [vp_proj_list],
-            [vp_char_list]
+            [vp_char_list],
+            queue=False
         )
         
         vp_load_char_btn.click(
             service.load_character_details_for_test,
             [vp_proj_list, vp_char_list],
-            [vp_char_name, vp_char_gender, vp_voice, vp_persona_preset, vp_persona_custom, vp_ref_audio]
+            [vp_char_name, vp_char_gender, vp_voice, vp_persona_preset, vp_persona_custom, vp_ref_audio],
+            queue=False
         )
         
         vp_persona_preset.change(
             on_preset_change,
             [vp_persona_preset],
-            [vp_persona_custom]
+            [vp_persona_custom],
+            queue=False
         )
         
         vp_run_btn.click(
