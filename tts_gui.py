@@ -351,6 +351,7 @@ def create_ui():
             self.start_map = {i: e['start_sec'] for i, e in enumerate(entries)}
             self.duration_map = {i: e['duration_sec'] for i, e in enumerate(entries)}
             self.volume_map = {i: 1.0 for i in range(len(entries))}
+            self.speed_map = {i: 1.0 for i in range(len(entries))}  # Fix M2: initialize speed_map on upload
             
             data = [[f"L{i+1}", e['start_sec'], e['duration_sec'], 1.0, 0, 1.0, self.text_map[i], "", default_voice, ""] for i, e in enumerate(entries)]
             choices = [f"L{i+1}: {self.text_map[i][:25]}" for i, e in enumerate(entries)]
@@ -2423,7 +2424,6 @@ def create_ui():
         async def synthesize_recap(self, text, lang):
             """Synthesizes the recap text in the appropriate language."""
             if not text: return None
-            # Map UI language to tts_orchestrator script/voice
             lang_map = {
                 "Myanmar": ("myanmar", "Nilar"),
                 "English": ("latin", "Andrew"),
@@ -2434,10 +2434,14 @@ def create_ui():
             
             from tts_orchestrator import synthesize_segment
             p_config = self.get_ai_config(scope="prosody")
-            waveform, sr, _ = await synthesize_segment(text, script, mode="online", voice_type=voice, ai_config=p_config)
+            # Fix M2: voice_type must be synthesis mode string, not the voice name
+            waveform, sr, _ = await synthesize_segment(text, script, mode="online", voice_type="online", voice=voice, ai_config=p_config)
             
             if waveform is not None:
-                path = os.path.join("./recaps", f"recap_{int(time.time())}.wav")
+                # Fix M3: Use absolute path derived from this file's location
+                recap_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recaps")
+                os.makedirs(recap_dir, exist_ok=True)
+                path = os.path.join(recap_dir, f"recap_{int(time.time())}.wav")
                 from tts_utils import write_wav
                 write_wav(path, waveform, sr)
                 logger.info(f"✅ Recap audio saved to: {path}")
@@ -3373,15 +3377,19 @@ def create_ui():
                             self.text_map[idx] = spoken
                         except: pass
             
-            # Save the conformed subtitles directly to the SQLite database
+            # Fix C1: Propagate conformed subtitles to ALL tab context branches
             if self.current_project_id:
                 try:
-                    db_registry = self.db.load_project(self.current_project_id)
-                    db_lines = db_registry.get("lines", [])
-                    for idx in range(min(len(db_lines), len(self.text_map))):
-                        db_lines[idx]["text"] = self.text_map.get(idx, db_lines[idx]["text"])
-                        db_lines[idx]["source_text"] = self.text_map.get(idx, db_lines[idx]["text"])
-                    self.db.save_project_state(self.current_project_id, db_lines)
+                    for ctx in ['base', 'dubbing', 'ai_first', 'standard', 'translation']:
+                        branch_data = self.db.load_project(self.current_project_id, ctx)
+                        if branch_data:
+                            branch_lines = branch_data.get("lines", [])
+                            for idx in range(min(len(branch_lines), len(self.text_map))):
+                                branch_lines[idx]["text"] = self.text_map.get(idx, branch_lines[idx]["text"])
+                                # Only update source_text in base context (immutable reference)
+                                if ctx == 'base':
+                                    branch_lines[idx]["source_text"] = self.text_map.get(idx, branch_lines[idx]["text"])
+                            self.db.save_project_state(self.current_project_id, branch_lines, ctx)
                 except Exception as db_err:
                     logger.error(f"Failed to auto-save conformed subtitles to DB: {db_err}")
 
@@ -3763,6 +3771,13 @@ def create_ui():
                             if len(waveform) > 100:
                                 waveform[-100:] *= np.linspace(1.0, 0.0, 100)
                         
+                        # Fix C1: Save per-segment WAV so compile_master_timeline can find it
+                        if self.current_project_id:
+                            seg_save_dir = os.path.join(self.output_dir, "projects", f"proj_{self.current_project_id}")
+                            os.makedirs(seg_save_dir, exist_ok=True)
+                            seg_save_path = os.path.join(seg_save_dir, f"seg_{original_idx:04d}.wav")
+                            write_wav(seg_save_path, waveform, final_sr)
+                        
                         start_sec = float(row_data[1])
                         s_idx = int(start_sec * final_sr)
                         e_idx = s_idx + len(waveform)
@@ -3788,6 +3803,21 @@ def create_ui():
             
             dur = round(len(output_buffer) / final_sr, 2)
             self.history.add("Studio Render", {"duration": dur, "output": wav_p, "info": "Done"}, source="Studio")
+            
+            # Fix M2: Persist as_spoken_text from source_text_cache back to SQLite dubbing branch
+            if not is_preview and self.current_project_id and self.source_text_cache:
+                try:
+                    db_render_data = self.db.load_project(self.current_project_id, 'dubbing')
+                    if db_render_data:
+                        db_render_lines = db_render_data.get("lines", [])
+                        for i, l in enumerate(db_render_lines):
+                            if i in self.source_text_cache and self.source_text_cache[i]:
+                                l["as_spoken_text"] = self.source_text_cache[i]
+                        self.db.save_project_state(self.current_project_id, db_render_lines, 'dubbing')
+                        logger.info(f"💾 Persisted as_spoken_text for {len(db_render_lines)} lines to dubbing branch after Standard Render.")
+                except Exception as e:
+                    logger.error(f"Failed to persist as_spoken_text after render: {e}")
+            
             yield wav_p, "Done", self.get_history_data()
 
         async def synthesize_studio_preview(self, srt_table, file_obj, bgm_obj, engine_studio, format_studio, bgm_vol, engine_mode, strip_spk, safe_mode, use_librosa, no_scale, preview_idx_str):
@@ -4483,6 +4513,17 @@ def create_ui():
                                     merged_lines.append(line)
                                     
                                 service.db.save_project_state(service.current_project_id, merged_lines, 'base')
+                                # Fix M1: Propagate notepad timing/text edits to all rendering branches
+                                for ctx in ['dubbing', 'ai_first', 'standard', 'translation']:
+                                    branch_data = service.db.load_project(service.current_project_id, ctx)
+                                    if branch_data:
+                                        b_lines = branch_data.get("lines", [])
+                                        for i2, parsed2 in enumerate(merged_lines):
+                                            if i2 < len(b_lines):
+                                                b_lines[i2]['start_sec'] = parsed2['start_sec']
+                                                b_lines[i2]['duration_sec'] = parsed2['duration_sec']
+                                                b_lines[i2]['text'] = parsed2['text']
+                                        service.db.save_project_state(service.current_project_id, b_lines, ctx)
                                 service.current_srt_entries = merged_lines
                                 
                                 preview_data = []
@@ -5455,9 +5496,27 @@ def create_ui():
             path, msg = service.save_project(df)
             return path, msg, df
 
-        def save_and_sync_prompter(df):
-            path, msg = service.save_project(df)
-            return path, msg, df
+        def save_and_sync_prompter(prompter_df):
+            """Fix C2: Save only scene_id/text/persona from prompter table back to dubbing branch.
+            Does NOT pass the prompter_df (wrong columns) to save_project()."""
+            if not service.current_project_id or prompter_df is None:
+                return gr.update(visible=False), "❌ No project loaded.", prompter_df
+            try:
+                db_data = service.db.load_project(service.current_project_id, 'dubbing')
+                if not db_data:
+                    return gr.update(visible=False), "❌ Project data not found.", prompter_df
+                db_lines = db_data.get("lines", [])
+                for i, row in prompter_df.iterrows():
+                    if i < len(db_lines):
+                        db_lines[i]["scene_id"] = str(row.get("Scene", ""))
+                        db_lines[i]["text"] = str(row.get("Text", db_lines[i].get("text", "")))
+                        db_lines[i]["persona"] = str(row.get("Persona", db_lines[i].get("persona", "")))
+                        service.scene_map[i] = str(row.get("Scene", ""))
+                service.db.save_project_state(service.current_project_id, db_lines, 'dubbing')
+                return gr.update(visible=False), f"✅ Scene assignments & text saved to dubbing branch ({len(db_lines)} lines). Voice/pitch/speed metadata preserved.", prompter_df
+            except Exception as e:
+                logger.error(f"save_and_sync_prompter failed: {e}")
+                return gr.update(visible=False), f"❌ Save failed: {e}", prompter_df
 
         save_proj_btn.click(save_and_sync_dubbing, srt_table, [proj_out, info_out, prompter_srt_table])
         save_proj_btn.click(lambda: gr.update(visible=True), None, proj_out, queue=False)
@@ -5467,7 +5526,8 @@ def create_ui():
 
         proj_file_q.change(service.load_project, [proj_file_q, srt_table], [srt_table, info_out], queue=False)
         refresh_proj_btn.click(lambda: service.list_db_projects()[1], None, [db_proj_list], queue=False)
-        load_db_btn.click(service.load_from_db, [db_proj_list, srt_table], [srt_table, info_out, line_sel, studio_area, prompter_table, recap_audio_out], queue=False)
+        # Fix C2: Removed duplicate legacy load_from_db binding. load_db_btn is now bound only at
+        # line ~5891 via load_from_db_timeline which correctly loads the 'dubbing' branch.
         srt_table.change(service.sync_table_to_state, [srt_table], [info_out], queue=False)
         
         mode_studio.change(service.update_studio_mode, [mode_studio], [engine_studio, persona_edit, ref_audio_studio, mode_info, voice_sel], queue=False)

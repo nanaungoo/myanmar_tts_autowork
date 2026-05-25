@@ -4416,3 +4416,96 @@ Working style အတိုင်း tab order ကို ပြန်လည် �
 **Terminal Commands:**
 - `python3 -m py_compile tts_gui.py` ✅
 
+
+---
+
+## 📋 SRT Processing & Database Handling Audit — 2026-05-25
+
+### Task Name
+SRT Processing နှင့် Database Handling စနစ်စစ်ဆေးမှု
+
+### User Intent
+ကျွမ်းကျင်သူသည် လက်ရှိ SRT ဖတ်ဆော့ဝဲနှင့် SQLite database ကို audit လုပ်ရန် တောင်းဆိုသည်။
+
+### AI Reasoning (Why)
+`tts_db.py`, `tts_utils.py`, `tts_gui.py` ဖိုင်သုံးဖိုင်ကို ဖတ်ရှုပြီး SRT parse လုပ်မှု၊ DB migration များ၊ branch-isolated save/load pattern၊ conform/notepad sync flow များကို စစ်ဆေးနိုင်ရန် ပြည့်စုံသော audit ပြုလုပ်ခဲ့သည်။
+
+### Debug Log
+**C1 (Critical):** `conform_project_subtitles_ui()` — conformed subtitle text ကို `base` branch တစ်ခုတည်းသာ ကြားဆက်ပြောင်းလဲ ပေးသည်။ `dubbing`/`ai_first`/`standard` branches သို့ မရောက်ပဲ tab switch လုပ်သောအခါ ဟောင်းသော text ပြနေသည်။
+**M1 (Medium):** `manual_save_to_db_project()` notepad — `base` branch တစ်ခုတည်းသာ save ပြုလုပ်သည်။ Rendering tab များသို့ timing/text မရောက်ပဲ ကျန်ရစ်သည်။
+**M2 (Medium):** `on_srt_upload()` — `self.speed_map` ကို initialize မပြုလုပ်ဘဲ empty dict အဖြစ် ကျန်ရစ်သည်။
+
+### Implementation Details
+1. `conform_project_subtitles_ui` တွင် `['base', 'dubbing', 'ai_first', 'standard', 'translation']` ကို loop ပတ်ပြီး text/source_text propagate ပြုလုပ်အောင် ပြင်ဆင်ခဲ့သည်
+2. `manual_save_to_db_project` တွင် `base` save ပြီးနောက် rendering branches ၄ ခုသို့ timing + text propagate ပြုလုပ်အောင် ပြင်ဆင်ခဲ့သည်
+3. `on_srt_upload` တွင် `self.speed_map = {i: 1.0 for i in range(len(entries))}` ထည့်ပြီး empty dict bug ကို ကြိုတင်ကာကွယ်ခဲ့သည်
+
+### Performance Note
+Branch propagation သည် load + save ကို 4 ခေါ်ဆိုသောကြောင့် conform/notepad save ၏ latency တိုးလာမည်။ 100 lines ရှိ project တွင် ~200ms ပိုကြာနိုင်သော်လည်း production မှာ tolerable ဖြစ်သည်။
+
+### Terminal Commands
+```bash
+python3 -c "import ast; ast.parse(open('tts_gui.py').read()); print('Syntax OK')"
+```
+
+---
+
+## 🎬 Dubbing Studio & Database Handling Audit — 2026-05-25
+
+### Task Name
+Dubbing Studio နှင့် Database Handling စစ်ဆေးမှု
+
+### User Intent
+Dubbing Studio tab ၏ DB interaction၊ synthesize_studio pipeline၊ vocal multiplier DSP logic နှင့် master compile workflow တို့ကို ပြည့်စုံစွာ audit လုပ်ရန် တောင်းဆိုသည်။
+
+### AI Reasoning (Why)
+`compile_master_timeline_ui()` သည် per-segment WAV ဖိုင်များ ကိုးကားသည်ကို တွေ့ရသောကြောင့် `synthesize_studio()` မှ ထိုဖိုင်များ မသိမ်းဆည်းပါက compile မှ silence ထွက်မည်ကို စစ်ဆေးခဲ့သည်။
+
+### Debug Log
+**C1 (Critical):** `synthesize_studio()` — per-segment WAV မသိမ်းဆည်း၊ output buffer တစ်ခုတည်းသာ render_<ts>.wav ထဲသို့ ထည့်သည်။ `compile_master_timeline_ui()` က `seg_NNNN.wav` ဖိုင် ရှာမတွေ့၍ silence ဖြစ်သည်။
+**C2 (Critical):** `load_db_btn` တွင် event handler နှစ်ခု bind ထားသည် — `load_from_db()` (legacy) နှင့် `load_from_db_timeline()` (correct)။ နှစ်ခုလုံး fire ဖြစ်သဖြင့် DB ကို ၂ ကြိမ် ဖတ်ပြီး UI ၂ ကြိမ် ပြောင်းလဲသည်။
+**M2 (Medium):** Standard Render ပြီးသောအခါ `as_spoken_text` ကို `source_text_cache` တွင် ထားသည်သာ၊ SQLite `dubbing` branch သို့ မပို့ချ။
+
+### Implementation Details
+1. `synthesize_studio()` loop တွင် `write_wav(seg_NNNN.wav)` ထည့်ပြီး `projects/proj_<pid>/` ထဲ သိမ်းဆည်းအောင် ပြင်ဆင်ခဲ့သည်
+2. Legacy `load_from_db` binding (line 5486) ကို ဖယ်ရှားပြီး `load_from_db_timeline` တစ်ခုတည်းသာ ကျန်ရစ်ခဲ့သည်
+3. Render loop ပြီးနောက် `as_spoken_text` ကို SQLite `dubbing` branch သို့ persist ပြုလုပ်အောင် ပြင်ဆင်ခဲ့သည်
+
+### Efficiency Note
+Per-segment save သည် render loop ၏ latency ကို တစ်ဖိုင်လျှင် ~1-5ms ပိုကြာစေမည်။ 100 lines ရှိသည့် project တွင် ~200-500ms — acceptable in production.
+
+### Terminal Commands
+```bash
+python3 -c "import ast; ast.parse(open('tts_gui.py').read()); print('Syntax OK')"
+```
+
+---
+
+## 🎞️ Video Prompter Tab Audit — 2026-05-25
+
+### Task Name
+Video Prompter Tab ၏ Data Handling နှင့် Processing Flow စစ်ဆေးမှု
+
+### User Intent
+Video Prompter tab ၏ Scene Analysis AI pipeline၊ DB persistence၊ export package logic နှင့် event binding များကို audit လုပ်ရန် တောင်းဆိုသည်။
+
+### AI Reasoning (Why)
+`run_prompter_analysis()`, `generate_scene_content()`, `save_scene_analysis()`, `load_prompter_data()`, `export_production_package()`, `synthesize_recap()` တို့ကို ဖတ်ရှုပြီး Data flow ကို layer-by-layer စစ်ဆေးခဲ့သည်။
+
+### Debug Log
+**C2 (Critical):** `save_and_sync_prompter()` သည် prompter_df (7 columns) ကို `save_project()` (10 columns ကျော်) သို့ ပေးပို့သည်။ Pitch/Vol/Speed/RefAudio/As-Spoken ကို silently zero ပြုလုပ်သည်။
+**M2 (Medium):** `synthesize_recap()` — `voice_type=voice` ("Nilar" string) — synthesis mode resolution မှားသည်။ `voice_type="online"` ဖြစ်ရမည်။
+**M3 (Medium):** Recap WAV ကို relative path `./recaps/` သို့ သိမ်းဆည်းသည် — CWD ပြောင်းလဲပါက path မမှန်ကန်တော့ပဲ၊ absolute path ဖြင့် ပြင်ဆင်ခဲ့သည်။
+
+### Implementation Details
+1. `save_and_sync_prompter()` ကို rewrite လုပ်ပြီး `dubbing` branch DB ကို selective field (scene_id, text, persona) update ပြုလုပ်ကာ voice/pitch/speed metadata ကို preserve ထားအောင် ပြင်ဆင်ခဲ့သည်
+2. `synthesize_recap()` တွင် `voice_type="online"`, `voice=voice` ဖြင့် argument ကြေသပ်ကောင်းမွန်အောင် ပြင်ဆင်ခဲ့သည်
+3. Recap save path ကို `os.path.dirname(os.path.abspath(__file__))` မှ absolute path ဖြင့် generate အောင် ပြင်ဆင်ခဲ့သည်
+
+### Efficiency Note
+`save_and_sync_prompter` သည် load + selective update + save ကို ၃ ဆင့် အသုံးပြုသောကြောင့် ယခင် `save_project(df)` ထက် ~10-50ms ပိုကြာနိုင်သော်လည်း data integrity မှာ ကောင်းမွန်လာသည်။
+
+### Terminal Commands
+```bash
+python3 -c "import ast; ast.parse(open('tts_gui.py').read()); print('Syntax OK')"
+```
