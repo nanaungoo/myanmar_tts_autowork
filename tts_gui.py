@@ -892,7 +892,19 @@ def create_ui():
                 # 2. Translator Load
                 trl_rows = []
                 for i, l in enumerate(lines_trl):
-                    trl_rows.append([i+1, l.get("source_text", l.get("text", "")), l.get("text", "")])
+                    orig_text = l.get("source_text") or l.get("text", "")
+                    base_text = ""
+                    if i < len(lines_base):
+                        base_text = lines_base[i].get("text", "")
+                    orig_compare = orig_text if orig_text else base_text
+                    
+                    trans_text = l.get("text", "")
+                    # If translation matches the base original text, render as "" (untranslated)
+                    if trans_text == orig_compare:
+                        display_text = ""
+                    else:
+                        display_text = trans_text
+                    trl_rows.append([f"L{l.get('line_index', i)+1}", orig_compare, display_text])
                 trl_df = pd.DataFrame(trl_rows, columns=["Line", "Original Text", "Myanmar Translation"])
                 
                 # 3. AI-Auto Load
@@ -1837,14 +1849,32 @@ def create_ui():
                 return None, "❌ Select a project.", gr.update(visible=False)
             try:
                 pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
-                if not data: 
+                data_base = self.db.load_project(pid, 'base')
+                data_trl = self.db.load_project(pid, 'translation')
+                if not data_base: 
                     return None, "❌ Project not found.", gr.update(visible=False)
                 
                 self.current_project_id = pid
-                rows = [[f"L{l['line_index']+1}", l["text"], ""] for l in data["lines"]]
+                lines_base = data_base.get("lines", [])
+                lines_trl = data_trl.get("lines", []) if data_trl else lines_base
+                
+                rows = []
+                for i, l in enumerate(lines_trl):
+                    orig_text = l.get("source_text") or l.get("text", "")
+                    base_text = ""
+                    if i < len(lines_base):
+                        base_text = lines_base[i].get("text", "")
+                    orig_compare = orig_text if orig_text else base_text
+                    
+                    trans_text = l.get("text", "")
+                    # Render untranslated lines as "" for clarity
+                    if trans_text == orig_compare:
+                        display_text = ""
+                    else:
+                        display_text = trans_text
+                    rows.append([f"L{l.get('line_index', i)+1}", orig_compare, display_text])
                 df = pd.DataFrame(rows, columns=["Line", "Original Text", "Myanmar Translation"])
-                return df, f"✅ Loaded for Translation: {data['name']}", gr.update(visible=True)
+                return df, f"✅ Loaded for Translation: {data_base['name']}", gr.update(visible=True)
             except Exception as e: 
                 logger.error(f"Failed to load for translation: {e}")
                 return None, f"❌ Error: {e}", gr.update(visible=False)
@@ -1962,6 +1992,13 @@ def create_ui():
             all_lines = []
             for i, row in trl_df.iterrows():
                 if str(i) in checkpoint: continue
+                
+                # Intelligent incremental skip: only translate actually blank or unchanged lines
+                existing_trans = str(row.get("Myanmar Translation") or "").strip()
+                original_txt = str(row.get("Original Text") or "").strip()
+                if existing_trans and existing_trans != original_txt:
+                    logger.info(f"Skipping line {i+1} as it already has a saved translation: {existing_trans}")
+                    continue
                 all_lines.append((i, row["Original Text"]))
             
             if not all_lines:
@@ -2024,7 +2061,14 @@ def create_ui():
                 lines_trl = data_trl["lines"]
                 for i in range(len(lines_trl)):
                     if i in trans_map:
-                        lines_trl[i]["text"] = trans_map[i]
+                        new_val = trans_map[i].strip()
+                        if new_val:
+                            lines_trl[i]["text"] = new_val
+                            # Ensure source_text is retained or populated
+                            if not lines_trl[i].get("source_text"):
+                                data_base = self.db.load_project(self.current_project_id, 'base')
+                                if data_base and i < len(data_base["lines"]):
+                                    lines_trl[i]["source_text"] = data_base["lines"][i].get("text", "")
                 self.db.save_project_state(self.current_project_id, lines_trl, 'translation')
 
                 # 3. Propagate translations to downstream branches non-destructively
@@ -2034,7 +2078,14 @@ def create_ui():
                         lines_branch = data_branch["lines"]
                         for i in range(len(lines_branch)):
                             if i in trans_map:
-                                lines_branch[i]["text"] = trans_map[i]
+                                new_val = trans_map[i].strip()
+                                if new_val:
+                                    lines_branch[i]["text"] = new_val
+                                    # Update downstream source_text too to maintain full integrity
+                                    if not lines_branch[i].get("source_text"):
+                                        data_base = self.db.load_project(self.current_project_id, 'base')
+                                        if data_base and i < len(data_base["lines"]):
+                                            lines_branch[i]["source_text"] = data_base["lines"][i].get("text", "")
                         self.db.save_project_state(self.current_project_id, lines_branch, context)
 
                 return f"💾 Saved translations and propagated to all dubbing workspaces for project ID: {self.current_project_id}"
@@ -2080,6 +2131,9 @@ def create_ui():
                 data = self.db.load_project(self.current_project_id, 'base')
                 lines = data["lines"]
                 
+                # Keep a mapping of old text values before editing to check for untranslated rows
+                old_texts = [l.get("text", "") for l in lines]
+                
                 if isinstance(txc_df, dict):
                     headers = txc_df.get("headers", [])
                     data_rows = txc_df.get("data", [])
@@ -2098,8 +2152,28 @@ def create_ui():
                 else:
                     return f"❌ Error: Unsupported format: {type(txc_df)}"
 
+                # Ensure source_text in base is updated as well
+                for l in lines:
+                    l["source_text"] = l["text"]
+
                 self.db.save_project_state(self.current_project_id, lines, 'base')
-                return f"💾 Saved transcription edits for project ID: {self.current_project_id}"
+
+                # Propagate edits downstream to translation, ai_first, standard, and dubbing contexts non-destructively
+                for context in ['translation', 'ai_first', 'standard', 'dubbing']:
+                    data_branch = self.db.load_project(self.current_project_id, context)
+                    if data_branch:
+                        lines_branch = data_branch["lines"]
+                        for i, l_br in enumerate(lines_branch):
+                            if i < len(lines):
+                                old_text_val = old_texts[i]
+                                # Correct the source reference text
+                                l_br["source_text"] = lines[i]["text"]
+                                # If the row was untranslated/unmodified (still equals old English text), update the text too
+                                if l_br["text"] == old_text_val:
+                                    l_br["text"] = lines[i]["text"]
+                        self.db.save_project_state(self.current_project_id, lines_branch, context)
+
+                return f"💾 Saved transcription edits and propagated corrections downstream for project ID: {self.current_project_id}"
             except Exception as e: return f"❌ Save Error: {e}"
 
         async def run_actor_analysis(self, audio_file, srt_df=None):
@@ -3854,6 +3928,14 @@ def create_ui():
                 yield gr.update(visible=False), "❌ Please upload an audio or video file first.", None
                 return
             
+            # Resolve Gradio 4+ File wrapper to absolute string path safely
+            if hasattr(audio_file, "name"):
+                audio_path_str = audio_file.name
+            elif isinstance(audio_file, dict) and "name" in audio_file:
+                audio_path_str = audio_file["name"]
+            else:
+                audio_path_str = str(audio_file)
+
             # Reset temporary mappings for a fresh transcription
             self.voice_persona_map = {}
             # self.temp_persona_mapping is NOT reset here because we want to USE what was scanned 
@@ -3864,19 +3946,19 @@ def create_ui():
             from tts_transcriber import process_transcription_to_srt, slice_audio_for_prosody
             
             ts = int(time.time())
-            base = os.path.splitext(os.path.basename(audio_file))[0]
+            base = os.path.splitext(os.path.basename(audio_path_str))[0]
             srt_path = os.path.join(self.output_dir, f"{base}_{ts}.srt")
             clips_dir = os.path.join(self.output_dir, f"prosody_clips_{ts}")
             
             status, segments = process_transcription_to_srt(
-                audio_file, srt_path, engine=engine, lang=lang,
+                audio_path_str, srt_path, engine=engine, lang=lang,
                 gap_threshold=float(gap_threshold), max_words=int(max_words)
             )
             if not status:
                 yield gr.update(visible=False), "❌ Transcription failed. Check logs for details.", None
                 return
 
-            prosody_results = slice_audio_for_prosody(audio_file, segments, clips_dir)
+            prosody_results = slice_audio_for_prosody(audio_path_str, segments, clips_dir)
 
             # --- Silent Mapping Pass ---
             # If we already have speaker profiles from a previous scan, map them to the new script
@@ -3888,7 +3970,7 @@ def create_ui():
                 if api_key:
                     analyzer = AITranslator(api_key=api_key, rate_config=config, db=self.db)
                     script_for_mapping = [{"line_index": i, "text": s["text"]} for i, s in enumerate(segments)]
-                    mapping_result, _ = await analyzer.analyze_speakers(audio_file, script_lines=script_for_mapping)
+                    mapping_result, _ = await analyzer.analyze_speakers(audio_path_str, script_lines=script_for_mapping)
                     if mapping_result and isinstance(mapping_result, dict) and "mapping" in mapping_result:
                         mapping = mapping_result["mapping"]
                         profile_lookup = {p['name']: p['persona'] for p in mapping_result.get("profiles", self.last_detected_profiles)}
@@ -3899,7 +3981,7 @@ def create_ui():
                             except: continue
 
             project_name = f"Transcribe_{base}_{ts}"
-            pid = self.db.create_project(project_name, source_file=audio_file)
+            pid = self.db.create_project(project_name, source_file=audio_path_str)
             
             lines_to_save = []
             for i, res in enumerate(prosody_results):
@@ -4172,7 +4254,7 @@ def create_ui():
                                 choices=[("English (en)", "en"), ("Chinese (cn)", "cn"), ("French (fr)", "fr")],
                                 value="en"
                             )
-                            txc_engine = gr.Radio(["vosk"], value="vosk", label="STT Engine Strategy")
+                            txc_engine = gr.Radio(["vosk", "whisper"], value="vosk", label="STT Engine Strategy")
                             
                             with gr.Accordion("⚙️ Advanced Segmentation Settings", open=False):
                                 txc_gap_threshold = gr.Slider(

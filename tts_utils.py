@@ -308,6 +308,16 @@ def trigger_rust_video_mux(video_path, audio_path, srt_path, burn_subtitles, pre
     if not video_path or not audio_path:
         return None, "❌ Error: Video and Audio paths are required."
         
+    # Fix C1: Resolve real path of SRT if passed as a Gradio file object or dict
+    real_srt_path = ""
+    if srt_path:
+        if hasattr(srt_path, "name"):
+            real_srt_path = srt_path.name
+        elif isinstance(srt_path, str):
+            real_srt_path = srt_path
+        elif isinstance(srt_path, dict) and "name" in srt_path:
+            real_srt_path = srt_path["name"]
+
     output_video_path = os.path.join("tts_output", f"final_master_{int(time.time())}.mp4")
     os.makedirs("tts_output", exist_ok=True)
     
@@ -333,7 +343,7 @@ def trigger_rust_video_mux(video_path, audio_path, srt_path, burn_subtitles, pre
             my_rust_audio_engine.process_video_output(
                 str(video_path),
                 str(audio_path),
-                str(srt_path) if srt_path else "",
+                str(real_srt_path) if real_srt_path else "",
                 output_video_path,
                 bool(burn_subtitles),
                 str(preset),
@@ -343,17 +353,20 @@ def trigger_rust_video_mux(video_path, audio_path, srt_path, burn_subtitles, pre
         except Exception as e:
             return None, f"❌ Rust Video Engine Error: {e}"
     else:
-        return slow_python_subprocess_ffmpeg_fallback(video_path, audio_path, srt_path, burn_subtitles, preset, output_video_path, progress)
+        return slow_python_subprocess_ffmpeg_fallback(video_path, audio_path, real_srt_path, burn_subtitles, preset, output_video_path, progress)
 
 def slow_python_subprocess_ffmpeg_fallback(video_path, audio_path, srt_path, burn_subtitles, preset, output_path, progress=None):
     """
     Fallback method using raw python subprocess calls.
     """
     import subprocess
+    # Fix C2: Explicitly map video from input 0, and audio from input 1
     args = [
         "ffmpeg", "-y",
         "-i", str(video_path),
         "-i", str(audio_path),
+        "-map", "0:v:0",
+        "-map", "1:a:0"
     ]
     if burn_subtitles and srt_path:
         args.extend(["-vf", f"subtitles='{srt_path}'"])
