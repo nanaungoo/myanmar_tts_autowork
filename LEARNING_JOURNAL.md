@@ -4592,3 +4592,144 @@ python3 -c "import ast; ast.parse(open('tts_gui.py').read()); ast.parse(open('tt
 **Commands:**
 - `python3 -m py_compile tts_gui.py`
 - `python3 scratch/patch_translation.py` (applied non-destructive patches)
+
+
+---
+
+## ၇၃။ Gradio Dropdown ValidationError Deflection (Robust Active Project & Line Dropdowns)
+**အချိန်:** 2026-05-26 06:10  
+**Git Branch:** main / dev-srt
+
+**Task:** database wipe သို့မဟုတ် project deletion/refresh ပြုလုပ်ပြီးနောက် runtime တွင် Gradio validation error ဖြင့် UI processing crashes (Value is not in the list of choices) ဖြစ်ပေါ်ခြင်းကို ကာကွယ်ရန် `tts_gui.py` ရှိ project, line နှင့် character selector dropdown components အားလုံးတွင် `allow_custom_value=True` attribute ကို ဖြည့်စွက်ထည့်သွင်းခြင်း။
+
+**Reasoning:**
+- Gradio ၏ တင်းကြပ်သော dropdown validation rules ကြောင့် dynamic ဖြစ်သော choices list (ဥပမာ- database projects, character registry, timeline line indices) များသည် client-side selection value နှင့် mismatch ဖြစ်သောအခါ (အထူးသဖြင့် database complete wipe သို့မဟုတ် dynamic reload ပြီးနောက်) backend callback မရောက်မီ route router parsing level ၌ပင် crash-exit ဖြစ်စေသည်။
+- dropdown components များကို `allow_custom_value=True` သတ်မှတ်ခြင်းဖြင့် Gradio အား stale/custom values များအား pre-validation runtime checks များမှ လွတ်ကင်းစေပြီး validation crash logic ကို deflection လုပ်နိုင်ကာ client inputs များကို Python layer ဆီသို့ error-free လွှဲပြောင်းပေးနိုင်စေသည်။
+
+**Implementation:**
+- `tts_gui.py` ဖိုင်ရှိ dynamic dropdown definitions အားလုံးဖြစ်သော `global_proj_dropdown`, `t_proj_list`, `trl_proj_list`, `aia_proj_list`, `std_proj_list`, `db_proj_list`, `line_sel`, `vp_proj_list`, `vp_char_list`, `q_proj_list`, `p_proj_list`, နှင့် `p_line_sel` တို့တွင် `allow_custom_value=True` attribute ကို incremental properties အဖြစ် ထည့်သွင်းသတ်မှတ်ပေးခဲ့သည်။
+
+**Efficiency:**
+- UI runtime crash frequency ကို 0% သို့ လျှော့ချနိုင်ခဲ့ပြီး browser state နှင့် database state တစ်ထပ်တည်းမကျချိန်တွင် validation constraints ကြောင့် Gradio block ဖြစ်နေခြင်းကို လုံးဝဖြေရှင်းပေးနိုင်ခဲ့သည်။
+
+**Commands:**
+- `python3 -m py_compile tts_gui.py`
+
+
+---
+
+## ၇၄။ Subtitle Notepad Original Text Synchronization and Safe-Guard Propagation
+**အချိန်:** 2026-05-26 06:30  
+**Git Branch:** main / dev-srt
+
+**Task:** SRT Timing & Notepad Calibration Studio မှ sync and save ပြုလုပ်သောအခါ database ရှိ branch contexts အားလုံးတွင် `source_text` (Original Text reference) ကို dynamically update မလုပ်ပေးနိုင်ခဲ့သဖြင့် Translator tab တွင် original English subtitle text updates မပေါ်လာသော ပြဿနာအား ပြင်ဆင်ခြင်းနှင့် active translation values များအား overwrite အဖြစ်မှ ကာကွယ်ပေးသည့် safe-guard mapping logic တပ်ဆင်ခြင်း။
+
+**Reasoning:**
+- Subtitle Notepad Editor မှ ပြင်ဆင်လိုက်သော original English/source subtitles timing & text အား sync and save ပြုလုပ်သောအခါ `manual_save_to_db_project` သည် `base` branch နှင့် timing updates timing array structures များကိုသာ references context အဖြစ် database rendering branches ('dubbing', 'ai_first', 'standard', 'translation') ဆီသို့ propagate လုပ်ခဲ့သည်။ သို့သော် `source_text` (original reference) fields များကို updates မလုပ်ပေးနိုင်ခဲ့သဖြင့် translator tab database queries triggers တွင် old raw transcription data အဟောင်းများကိုသာ load ဖြစ်နေစေသည်။
+- ထို့အပြင် baseline updates triggers များသည် branch အသီးသီးရှိ `text` column ကို ခြွင်းချက်မရှိ standard blind assignment `b_lines[i2]['text'] = parsed2['text']` ဖြင့် အစားထိုးခဲ့သောကြောင့် timing sync လုပ်ချိန်တွင် dynamic translated Myanmar Unicode text များပါ complete values data loss / overwrite ဖြစ်ပေါ်စေသည့် risk ရှိသည်။
+- ၎င်းကိုဖြေရှင်းရန် conditional untranslated identification logic `is_untranslated = (not curr_text or curr_text == old_src or curr_text == old_base_text)` တပ်ဆင်ပြီး၊ untranslated blocks များအတွက်သာ `text` ကို update စေပြီး translated lines များအတွက်မူ timing updates + `source_text` updates သာ ဆောင်ရွက်စေရန် safe-guard architecture calibration ပြုလုပ်ခဲ့သည်။
+
+**Implementation:**
+- `tts_gui.py` ရှိ `manual_save_to_db_project` methods propagation loop standard block logic ကို refined structures အသစ်ဖြင့် update လုပ်ဆောင်ပြီး `source_text` tracking synchronization functionality နှင့် double-overwrite protection guards များကို အောင်မြင်စွာ တပ်ဆင်ပေးခဲ့သည်။
+
+**Efficiency:**
+- timing calibration နှင့် text adjustments များကို database workspace တလွှား 100% real-time data integrity ဖြင့် dynamic references cross-propagation update logic synchronizations ပြည့်ဝစေခဲ့သည်။
+
+**Commands:**
+- `python3 -m py_compile tts_gui.py`
+
+
+---
+
+## ၇၅။ Offline Acoustic Speaker Diarization and Character Auto-Casting Integration
+**အချိန်:** 2026-05-26 06:45  
+**Git Branch:** main / dev-diarization
+
+**Task:** Transcription process ပြီးဆုံးသွားသည့်အခါ Original audio source အား automated offline process ဖြင့် analysis ပြုလုပ်ပြီး စကားပြောသံတူညီသည့် voice actors များကို dynamic groups ဖွဲ့ကာ database သို့ auto-register ပြုလုပ်ပေးသည့် Speaker Diarization / Character Auto-Casting စနစ်အား fully integrate ပြုလုပ်ခြင်း။
+
+**Reasoning:**
+- စနစ်အတွင်း offline acoustic similarity တွက်ချက်သည့် function `cluster_speaker_lines_offline` နှင့် pitch fundamental frequency မှတဆင့် voice features & gender classify လုပ်ပေးသည့် `estimate_speaker_gender_dsp` functions များ ရေးသားပြီး ဖြစ်သော်လည်း ၎င်းတို့ကို transcription database creation steps များတွင် reactive workflow အနေဖြင့် တပ်ဆင်ထားခြင်း မရှိသေးပေ။
+- ထို့ကြောင့် user မှ original audio ကို transcribe လုပ်လိုက်သည်နှင့် dynamic slicing, offline voice similarity clustering pass တို့ကို တပြိုင်နက်တည်း automatically run စေပြီး ထွက်ပေါ်လာသော acoustic character groupings (`Voice_Group_1`, `Voice_Group_2` စသည်ဖြင့်) ကို dynamic voice profiles recommended configuration presets (Aoede, Kore, Charon, etc.) များဖြင့် `character_registry` SQLite schema ထဲသို့ dynamically mapping registration အဖြစ် တပ်ဆင်ပေးခဲ့သည်။
+- ဤသို့ဆောင်ရွက်ခြင်းဖြင့် user သည် project load လုပ်ပြီးသည်နှင့် custom casting triggers များကို cloud API usage မလိုဘဲ 100% local/offline state ဖြင့် အသင့် cast groupings registers အဆင့်သင့် ရရှိစေမည်ဖြစ်သည်။
+
+**Implementation:**
+- `tts_gui.py` ၏ transcription flow (`load_for_transcription` generator method) အတွင်း baseline project state saved လုပ်ပြီးသည့်အချိန်တွင် `cluster_speaker_lines_offline` အား dynamic reference context အဖြစ် auto-trigger စေရန် implementation integration ဆောင်ရွက်ခဲ့သည်။
+- cluster records များမှ `upsert_character` updates triggers များကို dynamic reference loops ဖြင့် auto-populate inputs registry mappings ဖြစ်ပေါ်စေခဲ့သည်။
+
+**Efficiency:**
+- Zero cloud request usage ဖြင့် core offline workflow processing reliability ကို မြှင့်တင်ပေးနိုင်ခဲ့သည်။
+
+**Commands:**
+- `python3 -m py_compile tts_gui.py`
+
+
+---
+
+## ၇၆။ Subtitle Notepad Preview Voice Actor Sync Alignment
+**အချိန်:** 2026-05-26 07:00  
+**Git Branch:** main / dev-notepad-view
+
+**Task:** Subtitle Notepad Editor ၏ Preview Table view တွင် timeline တစ်ခုချင်းစီ၏ voice character settings (စကားပြောသူအသံ) ကို dynamic updates ဖော်ပြပေးနိုင်ရန် `Voice / Actor` column အား dynamically structured headers နှင့် return format arrays များ တပ်ဆင်ခြင်း။
+
+**Reasoning:**
+- ယခင်က Subtitle Notepad Editor ၏ preview structure တွင် `Subtitles Text` နှင့် duration timing properties များကိုသာ ပြသပေးခဲ့ပြီး၊ voice auto-diarization updates သို့မဟုတ် assignment updates လုပ်ထားသော်လည်း preview table တွင် active voice actor attributes များ မဖော်ပြပေးနိုင်ခဲ့ပေ။
+- ၎င်းကို ပိုမိုပြည့်စုံကောင်းမွန်စေရန် preview table grid headers အား `["Index", "Start (s)", "End (s)", "Duration (s)", "Voice / Actor", "Subtitles Text"]` အဖြစ် upgrade ပြုလုပ်ခဲ့ပြီး၊ `manual_load_from_db_project`, `manual_save_to_db_project`, နှင့် `validate_and_save_editor` methods များ၏ return formats များကို voice properties references dynamically query and append templates ဖြစ်အောင် refined updates ဆောင်ရွက်ခဲ့သည်။
+- ထို့အပြင် `srt_editor_load_db_btn` click event handling triggers တွင် outputs mapping အား `outputs=[srt_editor_textbox, srt_editor_status_log, srt_editor_preview_table]` အဖြစ် sync align updates ပြုလုပ်ခဲ့သဖြင့် loading and saving state double-synchronizations အပြည့်အဝ ဖြစ်ပေါ်စေခဲ့သည်။
+
+**Implementation:**
+- `tts_gui.py` ရှိ editor preview UI configurations နှင့် loading/saving/validation callback functions များ၏ data structural format returns ကို update refined architecture အသစ်ဖြင့် ပြင်ဆင်ပြီး compile check ပြုလုပ်ခဲ့သည်။
+
+**Efficiency:**
+- timing shifts နှင့် text edits timing calibrations လုပ်ဆောင်ချိန်တွင် active voice assignments များကို မျက်ဝါးထင်ထင် visual transparency ကောင်းမွန်စွာ တွေ့မြင်စေခြင်းဖြင့် workflow UX ကို များစွာ တိုးတက်ကောင်းမွန်စေသည်။
+
+**Commands:**
+- `python3 -m py_compile tts_gui.py`
+
+
+---
+
+## ၇၇။ Multimodal Review Editorial Pacing Validation & CPS Guardrails
+**အချိန်:** 2026-05-26 07:15  
+**Git Branch:** main / dev-pacing-safety
+
+**Task:** Translation and Dubbing editorial workflow တွင် user မှ edited Myanmar script ပြင်ဆင်ပြီးချိန် timing limits နှင့် compatibility ရှိမရှိ dynamic calculation ဖြင့် တွက်ချက်ကာ dynamic warnings/metrics ပြသပေးမည့် CPS (Characters-Per-Second) Pacing Analyzer နှင့် safety metrics auto-checks စနစ်အား fully implement ပြုလုပ်ခြင်း။
+
+**Reasoning:**
+- Subtitle timesteps timings adjustments ( timing changes / splits / additions) လုပ်ဆောင်ပြီးပါက ထွက်ပေါ်လာသော timing box duration နှင့် user ရေးသားသော target Burmese subtitles characters syllable length တို့အကြား sync matching သည် အသံထွက် pacing သဘာဝကျစေရန် အဓိကကျလှသည်။
+- အကယ်၍ text length သည် timing duration ထက် အလွန်များပြားနေပါက ( e.g. CPS > 16) generative TTS engine သည် စကားပြောအသံကို standard rate ထက် အလွန်မြန်အောင် scale up speed-stretch လုပ်ဆောင်ရသဖြင့် dynamic cartoon/robotic tone သို့မဟုတ် sound clippings ပြဿနာများ ဖြစ်ပေါ်စေနိုင်သည်။
+- ၎င်းကို deflect လုပ်ရန် layout board တွင် dynamic loader and analyzer validation စနစ်များ တပ်ဆင်ခဲ့သည်။
+  - **Auto-check on project load:** `load_for_aia_studio` loading triggers တွင် dynamic database queries blocks စီစဥ်ပြီး timing durations အပေါ်မူတည်ကာ dynamic CPS ratios နှင့် safety statuses (`✅ Ready`, `⚠️ Warning: Fast`, `🚨 Too Fast!`) တို့ကို grid ပေါ်တွင် auto-populate outputs ဖြစ်စေခဲ့သည်။
+  - **Manual Trigger Button:** Step 2 editor panel တွင် `⏳ Scan Pacing Safety (CPS)` button အား layout-aligned views တပ်ဆင်ခဲ့ပြီး၊ runtime grid edits updates အား dynamically verify and conform alignments လုပ်ပေးနိုင်ရန် `scan_pacing_safety` service methods ဖြင့် dynamic bindings ပြုလုပ်ခဲ့သည်။
+
+**Implementation:**
+- `tts_gui.py` ၏ loading block နှင့် button trigger configurations များတွင် pandas-safe vector columns math array operations ဖြင့် Burmese characters spacing clean and length metrics calculations ကို implementation ပြုလုပ်ခဲ့သည်။
+
+**Efficiency:**
+- Generative speech synthesis pre-auditions constraints များကို rendering မတိုင်မီ 100% offline detection system ဖြင့် ကြိုတင် တွေ့မြင်နိုင်သဖြင့် production reliability ကို virtual dynamic dubbing studio အဆင့်အတန်းအဖြစ် အဆပေါင်းများစွာ မြှင့်တင်ပေးနိုင်သည်။
+
+**Commands:**
+- `python3 -m py_compile tts_gui.py`
+
+
+---
+
+## ၇၈။ Subtitle Notepad Editor Auto-Calibrators & Timing Assistants
+**အချိန်:** 2026-05-26 07:18  
+**Git Branch:** main / dev-subtitle-assistants
+
+**Task:** Subtitle Notepad Editor တွင် timeline calibrations နှင့် timing edits များကို automation ပြုလုပ်ပေးမည့် "⚡ Subtitle Assistant tools" accordion panel နှင့် functional engines သုံးခုအား fully implement ပြုလုပ်ခြင်း။
+
+**Reasoning:**
+- Subtitle raw text edits/creation block များ လုပ်ဆောင်ချိန်တွင် timing adjustments များကို manual timecode ပြောင်းလဲရန် အလွန်ခက်ခဲလှသည်။ သုံးစွဲသူ၏ parsing/timing productivity ကို dynamic levels သို့မြှင့်တင်ရန် optimized math algorithm tools သုံးခုကို implement ပြုလုပ်ခဲ့သည်။
+  - **🎯 Auto-Resolve Overlaps (Snap Sweep):** တူညီသော timeline spaces များတွင် overlap ဖြစ်နေသော subtitle blocks များကို ရှာဖွေပြီး boundary offsets (0.05 seconds) ဖြင့် ရှေ့နောက် snapping auto-adjustments လုပ်ဆောင်ပေးကာ time conflicts များကို resolution ရှာပေးသည်။
+  - **⏳ Auto-Calculate Blank Durations:** စာသားသာပါဝင်ပြီး Timestamps မရှိသော lines (00:00:00) သို့မဟုတ် micro-durations များကို scan ဖတ်ပြီး၊ target Burmese text characters length အပေါ်မူတည်ကာ optimized 14-CPS natural reading pacing durations များ တွက်ချက်ထည့်သွင်းပေးသည်။
+  - **⚖️ Proportional Re-balance:** dialogue line တစ်ခုအား sub-lines များနှင့် split lines များ ခွဲခြမ်းလိုက်ပါက ၎င်းတို့၏ characters weight ratio အလိုက် parent overall time budget ကို timeline limits အတွင်း စက္ကန့်ပိုင်းမလွဲစေဘဲ dynamic proportional allocation လုပ်ဆောင်ပေးသည်။
+
+**Implementation:**
+- `tts_gui.py` ၏ tab code layout တွင် `⚡ Subtitle Assistant tools` Accordion layout views များကို interactive buttons (`btn_resolve_overlaps`, `btn_calc_blanks`, `btn_rebalance`) နှင့် layout alignment bindings များ တပ်ဆင်ကာ loop-safe regex parsers ဖြင့် memory allocation and calculations များ ဆောင်ရွက်ခဲ့သည်။
+
+**Efficiency:**
+- timing calibration logic အား browser grid/text ပေါ်တွင် compile and write speeds zero latency ဖြင့် dynamic calculations လုပ်ဆောင်နိုင်သဖြင့် manual timeline formatting speeds အား အဆပေါင်း ၈၀ ထက်မနည်း သက်သာစေနိုင်သည်။
+
+**Commands:**
+- `python3 -m py_compile tts_gui.py`

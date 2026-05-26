@@ -1077,17 +1077,32 @@ def create_ui():
                         except Exception:
                             pass
                     
+                    dur = float(l.get("duration_sec", 0.0) or 0.0)
+                    text = str(l.get("text", "") or "")
+                    
+                    cps = 0.0
+                    status = "Ready"
+                    if dur > 0.0 and text:
+                        clean_text = "".join(text.split()).replace("၊", "").replace("။", "")
+                        cps = len(clean_text) / dur
+                        if cps > 16.0:
+                            status = "🚨 Too Fast!"
+                        elif cps > 12.0:
+                            status = "⚠️ Warning: Fast"
+                        else:
+                            status = "✅ Ready"
+                    
                     review_data.append([
                         False,
                         f"L{i+1}", 
                         float(l.get("start_sec", 0.0) or 0.0), 
-                        float(l.get("duration_sec", 0.0) or 0.0), 
+                        dur, 
                         assigned_voice, 
                         char_name, 
-                        str(l.get("text", "") or ""), 
+                        text, 
                         str(l.get("as_spoken_text", "") or ""),
-                        1.0, 
-                        "Ready", 
+                        round(cps, 1), 
+                        status, 
                         str(l.get("ref_audio", "") or "")
                     ])
                 rev_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
@@ -1097,6 +1112,54 @@ def create_ui():
                 from tts_logger import logger
                 logger.error(f"Failed to load AI-Auto Studio: {e}", exc_info=True)
                 return empty_char, empty_rev, gr.update(visible=False), f"❌ Load Error: {e}"
+                
+        def scan_pacing_safety(self, review_df: pd.DataFrame) -> Tuple[pd.DataFrame, str]:
+            if review_df is None or review_df.empty:
+                return review_df, "⚠️ No review table loaded."
+                
+            review_df = self.normalize_dataframe_columns(review_df)
+            
+            scanned_count = 0
+            warnings_count = 0
+            too_fast_count = 0
+            
+            for idx, row in review_df.iterrows():
+                try:
+                    dur = float(row["Dur"])
+                    text = str(row["Myanmar Text"])
+                    
+                    if dur > 0.0:
+                        clean_text = "".join(text.split()).replace("၊", "").replace("။", "")
+                        cps = len(clean_text) / dur if clean_text else 0.0
+                        
+                        if not clean_text:
+                            new_status = "Empty"
+                            new_ratio = 0.0
+                        elif cps > 16.0:
+                            new_status = "🚨 Too Fast!"
+                            new_ratio = round(cps, 1)
+                            too_fast_count += 1
+                        elif cps > 12.0:
+                            new_status = "⚠️ Warning: Fast"
+                            new_ratio = round(cps, 1)
+                            warnings_count += 1
+                        else:
+                            new_status = "✅ Ready"
+                            new_ratio = round(cps, 1)
+                            
+                        review_df.at[idx, "Status"] = new_status
+                        review_df.at[idx, "Ratio"] = new_ratio
+                        scanned_count += 1
+                except Exception:
+                    pass
+            
+            msg = f"✅ Scanned {scanned_count} lines. "
+            if too_fast_count > 0 or warnings_count > 0:
+                msg += f"Found {too_fast_count} critical overshoots (🚨) and {warnings_count} fast segments (⚠️). Please shorten wording or extend duration."
+            else:
+                msg += "All lines fit perfectly within natural speaking rate limits (✅ Ready)."
+                
+            return self.denormalize_dataframe_columns(review_df), msg
 
         def load_for_std_studio(self, project_choice: str) -> Tuple[pd.DataFrame, gr.update, str]:
             if not project_choice: 
@@ -3996,7 +4059,59 @@ def create_ui():
                     "persona": self.temp_persona_mapping.get(i, "")
                 })
             
+            # Save base state initially so clustering can fetch timing records
             self.db.save_project_state(pid, lines_to_save, 'base')
+            
+            # --- Offline Acoustic Speaker Diarization & Auto-Casting ---
+            yield gr.update(visible=False), "🎙️ Running offline voice character clustering...", None
+            try:
+                from tts_bridge import cluster_speaker_lines_offline, estimate_speaker_gender_dsp
+                # Run offline clustering using the pairwise DSP similarity engine
+                line_to_group = cluster_speaker_lines_offline(self.db.db_path, audio_path_str, pid)
+                
+                if line_to_group:
+                    group_to_lines = {}
+                    for l_idx, g_id in line_to_group.items():
+                        group_to_lines.setdefault(g_id, []).append(l_idx)
+                        
+                    for g_id, l_idxs in group_to_lines.items():
+                        rep_idx = l_idxs[0]
+                        rep_audio_path = lines_to_save[rep_idx].get("ref_audio", "")
+                        
+                        gender = "Unknown"
+                        base_voice = ONLINE_VOICES[0]
+                        description = f"Auto-detected offline acoustic profile: {g_id}."
+                        
+                        if rep_audio_path and os.path.exists(rep_audio_path):
+                            try:
+                                # Estimate gender and recommended voice offline using pitch correlation
+                                gender, base_voice, desc = estimate_speaker_gender_dsp(rep_audio_path)
+                                description = f"Auto-detected {gender.lower()} speaker ({g_id}): {desc}"
+                            except Exception as dsp_err:
+                                logger.error(f"DSP estimation failed: {dsp_err}")
+                                
+                        # Register discovered voice actor in character registry
+                        self.db.upsert_character(
+                            project_id=pid,
+                            character_name=g_id,
+                            gender=gender,
+                            voice_name=base_voice,
+                            persona=description,
+                            line_ids=l_idxs,
+                            reference_audio=rep_audio_path
+                        )
+                        
+                        # Populate detected voices directly into lines_to_save for E2E downstream sync
+                        for l_idx in l_idxs:
+                            if not lines_to_save[l_idx]["persona"]:
+                                lines_to_save[l_idx]["persona"] = description
+                            lines_to_save[l_idx]["voice"] = base_voice
+                            
+                    # Re-save base state with conformed voice mappings
+                    self.db.save_project_state(pid, lines_to_save, 'base')
+            except Exception as cluster_err:
+                logger.error(f"Offline voice character clustering failed: {cluster_err}")
+                
             self.db.save_project_state(pid, lines_to_save, 'translation')
             self.db.save_project_state(pid, lines_to_save, 'ai_first')
             self.db.save_project_state(pid, lines_to_save, 'standard')
@@ -4181,7 +4296,8 @@ def create_ui():
                     label="လုပ်ဆောင်ဆဲ ပရောဂျက် လုပ်ငန်းခွင် (Active Project Workspace)", 
                     choices=db_upd.get("choices", []), 
                     value=db_upd.get("choices", [])[0] if db_upd.get("choices", []) else None,
-                    scale=4
+                    scale=4,
+                    allow_custom_value=True
                 )
                 global_refresh_btn = gr.Button("🔄 စနစ်ပြင်ဆင်မှု (DB Sync)", scale=1, variant="secondary")
                 global_del_btn = gr.Button("🗑️ လုပ်ငန်းခွင် ဖျက်သိမ်းရန် (Delete Workspace)", scale=1, variant="stop")
@@ -4209,7 +4325,7 @@ def create_ui():
             with gr.Tab("🎤 Transcriber (အသံမှစာသားပြောင်းစနစ်)"):
                 with gr.Accordion("📂 Resume Project from Database", open=False, visible=False):
                     with gr.Row():
-                        t_proj_list = gr.Dropdown(label="Select Project", choices=db_upd.get("choices", []), scale=3)
+                        t_proj_list = gr.Dropdown(label="Select Project", choices=db_upd.get("choices", []), scale=3, allow_custom_value=True)
                         t_refresh_btn = gr.Button("🔄", scale=0, min_width=50)
                         t_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
                         t_load_btn = gr.Button("🗄️ Load to Studio", variant="primary", scale=1)
@@ -4328,7 +4444,7 @@ def create_ui():
             with gr.Tab("🌍 Translator (ဘာသာပြန်စတူဒီယို)"):
                 gr.Markdown("### 🌍 English → Myanmar Neural Translation\nLoad a project to translate all lines at once using Gemini AI.")
                 with gr.Row(visible=False):
-                    trl_proj_list = gr.Dropdown(label="📂 Select Project to Translate", choices=db_upd.get("choices", []), scale=3)
+                    trl_proj_list = gr.Dropdown(label="📂 Select Project to Translate", choices=db_upd.get("choices", []), scale=3, allow_custom_value=True)
                     refresh_trl_btn = gr.Button("🔄", scale=0, min_width=50)
                     trl_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
                     load_trl_btn = gr.Button("📂 Load Project", variant="primary", scale=1)
@@ -4474,15 +4590,189 @@ def create_ui():
                                     srt_editor_upload = gr.File(label="📂 Upload SRT Directly to Notepad", file_types=[".srt"])
                                     srt_editor_download = gr.File(label="🏆 Download Edited SRT File", interactive=False)
                                     srt_editor_status_log = gr.Textbox(label="📊 Editor Status Log", value="Ready. No edits processed yet.", interactive=False)
+                                with gr.Accordion("⚡ Subtitle Assistant tools", open=True):
+                                    gr.Markdown("Optimized automated assistants to clean and calibrate SRT timing gaps, overlaps, and splits.")
+                                    btn_resolve_overlaps = gr.Button("🎯 Auto-Resolve Overlaps", variant="secondary")
+                                    btn_calc_blanks = gr.Button("⏳ Auto-Calculate Blank Durations", variant="secondary")
+                                    btn_rebalance = gr.Button("⚖️ Proportional Re-balance", variant="secondary")
                                 
                         gr.Markdown("### 👀 Saved Subtitles Preview (First 15 Entries)")
                         with gr.Group():
                             srt_editor_preview_table = gr.Dataframe(
-                                headers=["Index", "Start (s)", "End (s)", "Duration (s)", "Subtitles Text"],
+                                headers=["Index", "Start (s)", "End (s)", "Duration (s)", "Voice / Actor", "Subtitles Text"],
                                 interactive=False,
                                 label="Editor Preview Board"
                             )
+
                         
+                        def parse_raw_srt_text(text: str) -> list[dict]:
+                            import re
+                            blocks = text.strip().split("\n\n")
+                            entries = []
+                            RE_TIMESTAMP = re.compile(r"(\d{2}:\d{2}:\d{2}[,\.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,\.]\d{3})")
+                            
+                            for block in blocks:
+                                lines = block.strip().split("\n")
+                                if len(lines) < 2: continue
+                                
+                                time_match = RE_TIMESTAMP.search(lines[0])
+                                text_start = 1
+                                if not time_match and len(lines) >= 2:
+                                    time_match = RE_TIMESTAMP.search(lines[1])
+                                    text_start = 2
+                                    
+                                if not time_match: continue
+                                
+                                from tts_utils import timestamp_to_seconds
+                                start_sec = timestamp_to_seconds(time_match.group(1))
+                                end_sec = timestamp_to_seconds(time_match.group(2))
+                                
+                                raw_text = " ".join(lines[text_start:])
+                                
+                                entries.append({
+                                    "start_sec": start_sec,
+                                    "end_sec": end_sec,
+                                    "duration_sec": end_sec - start_sec,
+                                    "text": raw_text.strip()
+                                })
+                            return entries
+
+                        def write_raw_srt_text(entries: list[dict]) -> str:
+                            from tts_utils import seconds_to_timestamp
+                            lines = []
+                            for i, e in enumerate(entries):
+                                lines.append(str(i + 1))
+                                start_str = seconds_to_timestamp(e["start_sec"])
+                                end_str = seconds_to_timestamp(e["start_sec"] + e["duration_sec"])
+                                lines.append(f"{start_str} --> {end_str}")
+                                lines.append(e["text"])
+                                lines.append("")
+                            return "\n".join(lines)
+
+                        def resolve_overlaps_algo(entries):
+                            if not entries: return entries, 0
+                            entries.sort(key=lambda x: x["start_sec"])
+                            
+                            resolved_count = 0
+                            for i in range(1, len(entries)):
+                                prev = entries[i - 1]
+                                curr = entries[i]
+                                
+                                if curr["start_sec"] < prev["start_sec"] + prev["duration_sec"]:
+                                    target_end = curr["start_sec"] - 0.05
+                                    if target_end > prev["start_sec"]:
+                                        prev["duration_sec"] = round(target_end - prev["start_sec"], 3)
+                                        prev["end_sec"] = prev["start_sec"] + prev["duration_sec"]
+                                    else:
+                                        target_start = prev["start_sec"] + prev["duration_sec"] + 0.05
+                                        curr["start_sec"] = round(target_start, 3)
+                                        curr["end_sec"] = curr["start_sec"] + curr["duration_sec"]
+                                    resolved_count += 1
+                            return entries, resolved_count
+
+                        def calculate_blanks_algo(entries):
+                            filled_count = 0
+                            for i, curr in enumerate(entries):
+                                is_blank = (curr["start_sec"] == 0.0 and curr["duration_sec"] == 0.0) or (curr["duration_sec"] <= 0.05)
+                                
+                                if is_blank:
+                                    clean_t = "".join(curr["text"].split())
+                                    char_count = len(clean_t) if clean_t else 10
+                                    est_dur = max(1.5, round(char_count / 14.0, 3))
+                                    
+                                    if i == 0:
+                                        curr["start_sec"] = 0.0
+                                    else:
+                                        prev = entries[i - 1]
+                                        curr["start_sec"] = round(prev["start_sec"] + prev["duration_sec"] + 0.3, 3)
+                                        
+                                    curr["duration_sec"] = est_dur
+                                    curr["end_sec"] = curr["start_sec"] + est_dur
+                                    filled_count += 1
+                            return entries, filled_count
+
+                        def rebalance_algo(entries):
+                            if len(entries) < 2: return entries, 0
+                            
+                            rebalanced_count = 0
+                            i = 0
+                            n = len(entries)
+                            new_entries = []
+                            
+                            while i < n:
+                                group = [entries[i]]
+                                j = i + 1
+                                while j < n and abs(entries[j]["start_sec"] - entries[i]["start_sec"]) < 0.05 and abs(entries[j]["end_sec"] - entries[i]["end_sec"]) < 0.05:
+                                    group.append(entries[j])
+                                    j += 1
+                                    
+                                if len(group) > 1:
+                                    start_sec = group[0]["start_sec"]
+                                    end_sec = group[0]["end_sec"]
+                                    total_duration = end_sec - start_sec
+                                    
+                                    char_counts = []
+                                    for g in group:
+                                        clean_t = "".join(g["text"].split())
+                                        char_counts.append(max(1, len(clean_t)))
+                                    total_chars = sum(char_counts)
+                                    
+                                    curr_start = start_sec
+                                    for idx, g in enumerate(group):
+                                        allocated_dur = (char_counts[idx] / total_chars) * total_duration
+                                        g["start_sec"] = round(curr_start, 3)
+                                        g["duration_sec"] = round(allocated_dur, 3)
+                                        g["end_sec"] = g["start_sec"] + g["duration_sec"]
+                                        curr_start = g["end_sec"]
+                                        rebalanced_count += 1
+                                        
+                                    new_entries.extend(group)
+                                    i = j
+                                else:
+                                    new_entries.append(entries[i])
+                                    i += 1
+                                    
+                            return new_entries, rebalanced_count
+
+                        def assistant_resolve_overlaps(content):
+                            if not content or not content.strip():
+                                return "", "⚠️ Notepad is empty."
+                            try:
+                                entries = parse_raw_srt_text(content)
+                                if not entries:
+                                    return content, "⚠️ No valid subtitle blocks parsed."
+                                resolved_entries, count = resolve_overlaps_algo(entries)
+                                new_content = write_raw_srt_text(resolved_entries)
+                                return new_content, f"✅ Snap Sweep complete! Resolved {count} overlapping segments successfully."
+                            except Exception as e:
+                                return content, f"❌ Error resolving overlaps: {str(e)}"
+
+                        def assistant_calculate_blanks(content):
+                            if not content or not content.strip():
+                                return "", "⚠️ Notepad is empty."
+                            try:
+                                entries = parse_raw_srt_text(content)
+                                if not entries:
+                                    return content, "⚠️ No valid subtitle blocks parsed."
+                                filled_entries, count = calculate_blanks_algo(entries)
+                                new_content = write_raw_srt_text(filled_entries)
+                                return new_content, f"✅ Auto-Calculate complete! Allocated timing for {count} blank segments (using 14-CPS Burmese reading rate)."
+                            except Exception as e:
+                                return content, f"❌ Error calculating blank durations: {str(e)}"
+
+                        def assistant_rebalance_splits(content):
+                            if not content or not content.strip():
+                                return "", "⚠️ Notepad is empty."
+                            try:
+                                entries = parse_raw_srt_text(content)
+                                if not entries:
+                                    return content, "⚠️ No valid subtitle blocks parsed."
+                                balanced_entries, count = rebalance_algo(entries)
+                                new_content = write_raw_srt_text(balanced_entries)
+                                return new_content, f"✅ Proportional Re-balance complete! Adjusted timing weights for {count} split segments successfully."
+                            except Exception as e:
+                                return content, f"❌ Error re-balancing splits: {str(e)}"
+
                         def auto_load_srt_to_editor(srt_file):
                             if not srt_file:
                                 return ""
@@ -4524,24 +4814,41 @@ def create_ui():
                                 
                         def manual_load_from_db_project():
                             if not service.current_project_id:
-                                return "", "⚠️ No active database project loaded. Please go to the Dubbing Studio or Transcriber tab and open/create a project first."
+                                return "", "⚠️ No active database project loaded. Please go to the Dubbing Studio or Transcriber tab and open/create a project first.", []
                             try:
                                 proj = service.db.load_project(service.current_project_id)
                                 if not proj or not proj.get("lines"):
-                                    return "", "⚠️ The active database project has no subtitle lines yet."
+                                    return "", "⚠️ The active database project has no subtitle lines yet.", []
                                 
                                 from tts_utils import seconds_to_timestamp
                                 lines_str = []
+                                preview_data = []
                                 for i, line in enumerate(proj["lines"]):
                                     start = seconds_to_timestamp(line['start_sec'])
                                     end = seconds_to_timestamp(line['start_sec'] + line['duration_sec'])
                                     text = line['text']
                                     lines_str.append(f"{i+1}\n{start} --> {end}\n{text}\n\n")
                                     
+                                    if i < 15:
+                                        start_val = line.get('start_sec')
+                                        dur_val = line.get('duration_sec')
+                                        start_str = f"{start_val:.3f}s" if start_val is not None else "N/A"
+                                        dur_str = f"{dur_val:.3f}s" if dur_val is not None else "N/A"
+                                        end_str = f"{(start_val + dur_val):.3f}s" if start_val is not None and dur_val is not None else "N/A"
+                                        preview_data.append([
+                                            i+1,
+                                            start_str,
+                                            end_str,
+                                            dur_str,
+                                            line.get('voice', 'Default'),
+                                            text
+                                        ])
+                                    
                                 content = "".join(lines_str)
-                                return content, f"✅ Successfully loaded {len(proj['lines'])} lines from Active DB Project: '{proj['name']}'."
+                                return content, f"✅ Successfully loaded {len(proj['lines'])} lines from Active DB Project: '{proj['name']}'.", preview_data
                             except Exception as e:
-                                return "", f"❌ Error loading active project from DB: {str(e)}"
+                                return "", f"❌ Error loading active project from DB: {str(e)}", []
+
                                 
                         def manual_save_to_db_project(content):
                             if not service.current_project_id:
@@ -4604,7 +4911,19 @@ def create_ui():
                                             if i2 < len(b_lines):
                                                 b_lines[i2]['start_sec'] = parsed2['start_sec']
                                                 b_lines[i2]['duration_sec'] = parsed2['duration_sec']
-                                                b_lines[i2]['text'] = parsed2['text']
+                                                
+                                                # Check if the line is untranslated (text is equal to old source_text, empty, or equal to old base text)
+                                                old_src = b_lines[i2].get('source_text', '')
+                                                curr_text = b_lines[i2].get('text', '')
+                                                old_base_text = existing_lines[i2].get('text', '') if i2 < len(existing_lines) else ''
+                                                
+                                                is_untranslated = (not curr_text or curr_text == old_src or curr_text == old_base_text)
+                                                
+                                                if is_untranslated:
+                                                    b_lines[i2]['text'] = parsed2['text']
+                                                
+                                                # Always keep source_text updated to the new original/transcribed English reference text
+                                                b_lines[i2]['source_text'] = parsed2['text']
                                         service.db.save_project_state(service.current_project_id, b_lines, ctx)
                                 service.current_srt_entries = merged_lines
                                 
@@ -4615,7 +4934,14 @@ def create_ui():
                                     start_str = f"{start_val:.3f}s" if start_val is not None else "N/A"
                                     end_str = f"{(start_val + dur_val):.3f}s" if start_val is not None and dur_val is not None else "N/A"
                                     dur_str = f"{dur_val:.3f}s" if dur_val is not None else "N/A"
-                                    preview_data.append([i + 1, start_str, end_str, dur_str, e['text']])
+                                    preview_data.append([
+                                        i+1,
+                                        start_str,
+                                        end_str,
+                                        dur_str,
+                                        e.get('voice', 'Default'),
+                                        e.get('text', '')
+                                    ])
                                     
                                 return out_srt, f"✅ Successfully synced & saved {len(merged_lines)} lines to Active DB Project: '{existing_proj['name']}'. All voice mappings preserved!", preview_data
                             except Exception as e:
@@ -4654,8 +4980,10 @@ def create_ui():
                                         start_str,
                                         end_str,
                                         dur_str,
+                                        "Default",
                                         e['text']
                                     ])
+
                                     
                                 return out_srt, f"✅ Successfully validated & saved! Parsed {len(entries)} subtitle blocks.", preview_data
                                 
@@ -4700,9 +5028,10 @@ def create_ui():
                         srt_editor_load_db_btn.click(
                             fn=manual_load_from_db_project,
                             inputs=[],
-                            outputs=[srt_editor_textbox, srt_editor_status_log],
+                            outputs=[srt_editor_textbox, srt_editor_status_log, srt_editor_preview_table],
                             queue=False
                         )
+
                         
                         srt_editor_save_db_btn.click(
                             fn=manual_save_to_db_project,
@@ -4725,10 +5054,29 @@ def create_ui():
                             queue=False
                         )
 
+                        btn_resolve_overlaps.click(
+                            fn=assistant_resolve_overlaps,
+                            inputs=[srt_editor_textbox],
+                            outputs=[srt_editor_textbox, srt_editor_status_log],
+                            queue=False
+                        )
+                        btn_calc_blanks.click(
+                            fn=assistant_calculate_blanks,
+                            inputs=[srt_editor_textbox],
+                            outputs=[srt_editor_textbox, srt_editor_status_log],
+                            queue=False
+                        )
+                        btn_rebalance.click(
+                            fn=assistant_rebalance_splits,
+                            inputs=[srt_editor_textbox],
+                            outputs=[srt_editor_textbox, srt_editor_status_log],
+                            queue=False
+                        )
+
             with gr.Tab("🚀 AI-Auto (AI အလိုအလျောက်စနစ်)"):
                 gr.Markdown("### 🚀 AI-First Multimodal Dubbing Studio\nZero-Typing character casting and automated speech synthesis powered by Gemini Live SDK.")
                 with gr.Row(visible=False):
-                    aia_proj_list = gr.Dropdown(label="📂 Select AI-Auto Project", choices=db_upd.get("choices", []), scale=3)
+                    aia_proj_list = gr.Dropdown(label="📂 Select AI-Auto Project", choices=db_upd.get("choices", []), scale=3, allow_custom_value=True)
                     refresh_aia_btn = gr.Button("🔄", scale=0, min_width=50)
                     aia_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
                     load_aia_btn = gr.Button("📂 Load to AI-Auto Studio", variant="primary", scale=2)
@@ -4793,6 +5141,7 @@ def create_ui():
                     )
                     with gr.Row():
                         re_render_btn = gr.Button("🔄 Re-synthesize Edited Lines Only", variant="secondary")
+                        scan_pacing_btn = gr.Button("⏳ Scan Pacing Safety (CPS)", variant="secondary")
                         conform_auto_btn = gr.Button("✍️ CONFORM SUBTITLES TO VOICE", variant="primary")
 
                     with gr.Group():
@@ -4895,7 +5244,7 @@ def create_ui():
             with gr.Tab("🎤 Standard Render (စံနှုန်းကိုက်အသံထုတ်စနစ်)"):
                 gr.Markdown("### 🎤 Standard Batch Audio Rendering\nBulk-synthesize dubbed audio using traditional High-Quality Online (Edge-TTS) or Robust Offline (Meta MMS) voice strategies.")
                 with gr.Row(visible=False):
-                    std_proj_list = gr.Dropdown(label="📂 Select Standard Project", choices=db_upd.get("choices", []), scale=3)
+                    std_proj_list = gr.Dropdown(label="📂 Select Standard Project", choices=db_upd.get("choices", []), scale=3, allow_custom_value=True)
                     refresh_std_btn = gr.Button("🔄", scale=0, min_width=50)
                     std_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
                     load_std_btn = gr.Button("📂 Load to Standard Studio", variant="primary", scale=2)
@@ -4930,7 +5279,7 @@ def create_ui():
             with gr.Tab("🎬 Dubbing Studio (နောက်ခံစကားပြောစတူဒီယို)"):
                 gr.Markdown("### 🎬 Subtitle Assembly, Tuning & Mastering Studio\nAdjust vocal pitch and speed locally and master the final dubbed timeline package.")
                 with gr.Row(visible=False):
-                    db_proj_list = gr.Dropdown(label="📂 Select Project", choices=db_upd.get("choices", []), scale=4)
+                    db_proj_list = gr.Dropdown(label="📂 Select Project", choices=db_upd.get("choices", []), scale=4, allow_custom_value=True)
                     refresh_proj_btn = gr.Button("🔄", scale=0, min_width=50)
                     db_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
                     load_db_btn = gr.Button("🗄️ Load Project", variant="primary", scale=2)
@@ -4953,7 +5302,7 @@ def create_ui():
                     with gr.Row():
                         with gr.Column(scale=2):
                             with gr.Group():
-                                line_sel = gr.Dropdown(label="Select Line Number to Edit", choices=[], scale=2)
+                                line_sel = gr.Dropdown(label="Select Line Number to Edit", choices=[], scale=2, allow_custom_value=True)
                                 voice_sel = gr.Dropdown(label="Voice Assigned", choices=HYBRID_VOICES, value=HYBRID_VOICES[0], scale=2, interactive=True, allow_custom_value=True)
                                 text_edit = gr.Textbox(label="Subtitles Text (Myanmar) - target modification", lines=2, placeholder="Script text...", scale=2)
                                 persona_edit = gr.Textbox(label="🧠 Voice Persona", lines=2, placeholder="Describe persona...", scale=1, interactive=True)
@@ -5265,9 +5614,9 @@ def create_ui():
                 
                 with gr.Accordion("📂 Load Character Registry from Database Project", open=True):
                     with gr.Row():
-                        vp_proj_list = gr.Dropdown(label="Select Project (ပရောဂျက် ရွေးချယ်ရန်)", choices=db_upd.get("choices", []), scale=3)
+                        vp_proj_list = gr.Dropdown(label="Select Project (ပရောဂျက် ရွေးချယ်ရန်)", choices=db_upd.get("choices", []), scale=3, allow_custom_value=True)
                         vp_refresh_btn = gr.Button("🔄", scale=0, min_width=50)
-                        vp_char_list = gr.Dropdown(label="Select Voice Character (ဇာတ်ကောင် ရွေးချယ်ရန်)", choices=[], scale=3, interactive=True)
+                        vp_char_list = gr.Dropdown(label="Select Voice Character (ဇာတ်ကောင် ရွေးချယ်ရန်)", choices=[], scale=3, interactive=True, allow_custom_value=True)
                         vp_load_char_btn = gr.Button("🗄️ Load Character Details", variant="primary", scale=1)
                 
                 with gr.Row():
@@ -5302,7 +5651,7 @@ def create_ui():
             with gr.Tab("🎙️ Quick TTS (အမြန်စာသားမှအသံပြောင်းစနစ်)"):
                 with gr.Accordion("📂 Resume Project from Database", open=False):
                     with gr.Row():
-                        q_proj_list = gr.Dropdown(label="Select Project", choices=db_upd.get("choices", []), scale=3)
+                        q_proj_list = gr.Dropdown(label="Select Project", choices=db_upd.get("choices", []), scale=3, allow_custom_value=True)
                         q_refresh_btn = gr.Button("🔄", scale=0, min_width=50)
                         q_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
                         q_load_btn = gr.Button("🗄️ Load to Studio", variant="primary", scale=1)
@@ -5382,14 +5731,14 @@ def create_ui():
             with gr.Tab("🌉 Prosody Lab (စိတ်ခံစားမှုသံဝါဓာတ်ခွဲခန်း)"):
                 with gr.Accordion("📂 Resume Project from Database", open=False):
                     with gr.Row():
-                        p_proj_list = gr.Dropdown(label="Select Project", choices=db_upd.get("choices", []), scale=3)
+                        p_proj_list = gr.Dropdown(label="Select Project", choices=db_upd.get("choices", []), scale=3, allow_custom_value=True)
                         p_refresh_btn = gr.Button("🔄", scale=0, min_width=50)
                         p_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
                         p_load_btn = gr.Button("🗄️ Load Project", variant="primary", scale=1)
                 
                 gr.Markdown("### 🧪 Emotional Style Transfer Laboratory")
                 with gr.Row():
-                    p_line_sel = gr.Dropdown(label="3. Select Line to Experiment", choices=[], scale=2)
+                    p_line_sel = gr.Dropdown(label="3. Select Line to Experiment", choices=[], scale=2, allow_custom_value=True)
                     lab_voice = gr.Dropdown(ONLINE_VOICES, value=ONLINE_VOICES[0], label="Base Voice Persona", scale=2)
                 with gr.Row():
                     lab_ref = gr.Audio(label="1. Reference Audio (Original English Voice)", type="filepath")
@@ -5996,6 +6345,12 @@ def create_ui():
             service.re_render_ai_first_lines,
             [review_table, aia_length_adjust, ai_thinking_level],
             [review_table, info_out]
+        )
+        scan_pacing_btn.click(
+            service.scan_pacing_safety,
+            [review_table],
+            [review_table, info_out],
+            queue=False
         )
 
         # Standard Render loaders and render
