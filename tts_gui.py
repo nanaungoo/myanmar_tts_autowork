@@ -2980,16 +2980,28 @@ def create_ui():
 
         def quick_cast_prep_ui(self, audition_voice: str) -> Tuple[Any, Any, Any, Any]:
             """Prepares the character registration form reactively based on audition choice."""
-            clean_voice = audition_voice.split(" ")[0].strip()
-            female_voices = ["Aoede", "Kore"]
-            gender = "Female" if clean_voice in female_voices else "Male"
-            cinematic_voice_fullname = f"{clean_voice} 🤖"
-            return (
-                gr.update(visible=True),
-                gr.update(value=cinematic_voice_fullname),
-                gr.update(value=gender),
-                gr.update(value="", placeholder=f"Type name for {clean_voice} character here...")
-            )
+            try:
+                # Guard against None or empty input
+                if not audition_voice:
+                    audition_voice = "Aoede"
+                clean_voice = str(audition_voice).split(" ")[0].strip() or "Aoede"
+                female_voices = ["Aoede", "Kore", "Leda", "Zephyr", "Nova", "Vega", "Capella", "Lyra"]
+                gender = "Female" if clean_voice in female_voices else "Male"
+                # Find the exact matching CINEMATIC_VOICES entry safely
+                cinematic_voice_fullname = CINEMATIC_VOICES[0]  # safe default
+                for v in CINEMATIC_VOICES:
+                    if v.split(" ")[0].strip().lower() == clean_voice.lower():
+                        cinematic_voice_fullname = v
+                        break
+                return (
+                    gr.update(visible=True),
+                    gr.update(value=cinematic_voice_fullname),
+                    gr.update(value=gender),
+                    gr.update(value="", placeholder=f"Type name for {clean_voice} character here...")
+                )
+            except Exception as e:
+                logger.error(f"quick_cast_prep_ui error: {e}")
+                return gr.update(visible=True), gr.update(), gr.update(), gr.update()
 
         def apply_vocal_multipliers_ui(self, srt_df: pd.DataFrame, line_idx_str: str, pitch_val: int, speed_val: float) -> Tuple[pd.DataFrame, str, gr.update]:
             """Applies time stretching and pitch shifting locally offline via Librosa and NumPy."""
@@ -4441,6 +4453,422 @@ def create_ui():
                         txc_table = gr.Dataframe(headers=["Line", "Start", "Dur", "Transcription"], interactive=True)
                         txc_save_btn = gr.Button("💾 Save Edits to DB", variant="secondary")
 
+                    with gr.Accordion("📝 SRT Fine-Tuning Editor (Add/Delete/Split lines with full ref_audio re-slicing)", open=False):
+                        gr.Markdown(
+                            "Edit the SRT content below — you can **add new lines**, **delete lines**, or **adjust timing**. "
+                            "Click **💾 Save & Re-slice Audio** to re-slice the original source audio for every line, "
+                            "so ALL lines (including new ones) get a valid reference audio clip for AI dubbing.\n\n"
+                            "> ⚠️ **Important:** The source media file must still be loaded above (or the project must be connected via Workspace). "
+                            "New lines whose timing falls in silence gaps will get a silence clip — use real speech timestamps for best results."
+                        )
+                        with gr.Group():
+                            txc_srt_editor = gr.Textbox(
+                                label="📝 SRT Content Editor",
+                                lines=20,
+                                max_lines=40,
+                                placeholder="Click '📤 Load Transcription to Editor' to populate this notepad...",
+                                interactive=True
+                            )
+                            txc_srt_diff_html = gr.HTML(visible=False)
+                            txc_srt_history = gr.State([])
+                            txc_srt_original = gr.State("")
+                            txc_srt_diff_active = gr.State(False)
+                            with gr.Row():
+                                txc_srt_load_btn = gr.Button("📤 Load Transcription", variant="secondary")
+                                txc_srt_save_btn = gr.Button("💾 Save & Re-slice Audio", variant="primary")
+                                txc_srt_undo_btn = gr.Button("↩️ Undo", variant="secondary")
+                                txc_srt_toggle_diff_btn = gr.Button("🔍 Toggle Diff View", variant="secondary")
+                            
+                            with gr.Accordion("⚡ SRT Assistant Tools (Auto-fix timing issues)", open=False):
+                                with gr.Row():
+                                    txc_srt_resolve_btn = gr.Button("🎯 Auto-Resolve Overlaps", variant="secondary")
+                                    txc_srt_blanks_btn = gr.Button("⏳ Auto-Calculate Blank Durations", variant="secondary")
+                                    txc_srt_rebalance_btn = gr.Button("⚖️ Proportional Re-balance", variant="secondary")
+                                    
+                            txc_srt_status = gr.Markdown("Ready. Load the transcription first.")
+
+                        gr.Markdown("### 👀 Preview (First 15 Lines After Save)")
+                        txc_srt_preview = gr.Dataframe(
+                            headers=["Line", "Start (s)", "End (s)", "Dur (s)", "Has Ref Audio", "Transcription"],
+                            interactive=False,
+                            label="Re-sliced Lines Preview"
+                        )
+
+                # ── SRT Fine-Tuning Editor: Handler Functions ──────────────────
+
+                def _push_history(content, history):
+                    if history is None:
+                        history = []
+                    if not history or history[-1] != content:
+                        history.append(content)
+                    if len(history) > 50:
+                        history = history[-50:]
+                    return history
+
+                def _pop_history(current_content, history):
+                    if history is None:
+                        history = []
+                    if not history:
+                        return current_content, history, "⚠️ No history to undo."
+                    if history[-1] == current_content:
+                        history.pop()
+                    if not history:
+                        return current_content, history, "⚠️ Reached oldest state."
+                    prev = history.pop()
+                    return prev, history, "↩️ Undid last change."
+
+                def txc_srt_load_editor(current_content, history):
+                    """Load current DB base state lines into the SRT notepad as raw SRT text."""
+                    if current_content:
+                        history = _push_history(current_content, history)
+                    if not service.current_project_id:
+                        return "", "⚠️ No active project. Connect a workspace or run transcription first.", history, ""
+                    try:
+                        from tts_utils import seconds_to_timestamp
+                        proj = service.db.load_project(service.current_project_id, 'base')
+                        if not proj or not proj.get("lines"):
+                            return "", "⚠️ No lines found in the active project.", history, ""
+                        lines_str = []
+                        for i, line in enumerate(proj["lines"]):
+                            start = seconds_to_timestamp(line['start_sec'])
+                            end = seconds_to_timestamp(line['start_sec'] + line['duration_sec'])
+                            lines_str.append(f"{i+1}\n{start} --> {end}\n{line.get('text', '')}\n\n")
+                        content = "".join(lines_str)
+                        return content, f"✅ Loaded {len(proj['lines'])} lines into editor.", history, content
+                    except Exception as e:
+                        return "", f"❌ Error loading: {str(e)}", history, ""
+
+                def txc_srt_toggle_diff(current_text, original_text, is_diff_visible):
+                    import difflib
+                    if is_diff_visible:
+                        return gr.update(visible=True), gr.update(visible=False), False, "👀 Diff View closed."
+                    if original_text is None: original_text = ""
+                    if current_text is None: current_text = ""
+                    diff = difflib.HtmlDiff().make_table(
+                        original_text.splitlines(),
+                        current_text.splitlines(),
+                        fromdesc="Original Loaded SRT",
+                        todesc="Current Edited SRT",
+                        context=True,
+                        numlines=3
+                    )
+                    styled_diff = f"""
+                    <div style='background-color: #1e1e1e; color: #d4d4d4; padding: 10px; border-radius: 5px; overflow-x: auto; font-family: monospace; max-height: 500px;'>
+                        <style>
+                            table.diff {{font-family:Courier; border:medium; width: 100%; border-collapse: collapse;}}
+                            .diff_header {{background-color:#2d2d2d; color:#858585; padding: 2px 5px;}}
+                            td.diff_header {{text-align:right}}
+                            .diff_next {{background-color:#2d2d2d}}
+                            .diff_add {{background-color:#1e3a1e; color:#4caf50;}}
+                            .diff_chg {{background-color:#3a3a1e; color:#ffeb3b;}}
+                            .diff_sub {{background-color:#3a1e1e; color:#f44336;}}
+                            td {{padding: 2px 5px;}}
+                        </style>
+                        {diff}
+                    </div>
+                    """
+                    return gr.update(visible=False), gr.update(visible=True, value=styled_diff), True, "🔍 Showing Diff View. Click toggle again to edit."
+
+                def txc_srt_save_and_reslice(content, source_file_obj):
+                    """
+                    Parse edited SRT, re-slice the source audio for EVERY line (including new ones),
+                    and save all DB states with proper ref_audio paths.
+                    """
+                    if not service.current_project_id:
+                        return "❌ No active project. Connect a workspace first.", []
+
+                    if not content or not content.strip():
+                        return "❌ Editor is empty. Load transcription first.", []
+
+                    # Resolve source audio path from uploaded file or DB project record
+                    audio_path = None
+                    if source_file_obj:
+                        if hasattr(source_file_obj, "name"):
+                            audio_path = source_file_obj.name
+                        elif isinstance(source_file_obj, dict) and "name" in source_file_obj:
+                            audio_path = source_file_obj["name"]
+                        else:
+                            audio_path = str(source_file_obj)
+
+                    if not audio_path or not os.path.exists(audio_path):
+                        # Try falling back to the project's stored source_file
+                        try:
+                            proj_check = service.db.load_project(service.current_project_id, 'base')
+                            stored = proj_check.get("source_file", "") if proj_check else ""
+                            if stored and os.path.exists(stored):
+                                audio_path = stored
+                        except Exception:
+                            pass
+
+                    if not audio_path or not os.path.exists(audio_path):
+                        return "❌ Source audio file not found. Please upload the original media file above first.", []
+
+                    try:
+                        from tts_utils import parse_srt, seconds_to_timestamp
+                        from pydub import AudioSegment
+
+                        # Write temp SRT
+                        os.makedirs("tts_output", exist_ok=True)
+                        tmp_srt = os.path.join("tts_output", f"txc_edit_{int(time.time())}.srt")
+                        with open(tmp_srt, "w", encoding="utf-8") as f:
+                            f.write(content.strip() + "\n")
+
+                        parsed_lines = parse_srt(tmp_srt)
+                        if not parsed_lines:
+                            return "❌ Could not parse any valid SRT blocks. Check the format.", []
+
+                        # Load source audio once
+                        source_audio = AudioSegment.from_file(audio_path)
+                        source_duration_ms = len(source_audio)
+
+                        # Prepare output dir for new ref clips
+                        clips_dir = os.path.join(
+                            "tts_output",
+                            f"prosody_clips_{service.current_project_id}_edit"
+                        )
+                        os.makedirs(clips_dir, exist_ok=True)
+
+                        # Load existing base lines to preserve voice/persona metadata
+                        existing_proj = service.db.load_project(service.current_project_id, 'base')
+                        existing_lines = existing_proj.get("lines", []) if existing_proj else []
+
+                        merged_lines = []
+                        preview_data = []
+                        resliced_count = 0
+
+                        for i, parsed in enumerate(parsed_lines):
+                            start_ms = int(parsed['start_sec'] * 1000)
+                            end_ms   = int((parsed['start_sec'] + parsed['duration_sec']) * 1000)
+
+                            # Clamp to source duration
+                            start_ms = max(0, min(start_ms, source_duration_ms))
+                            end_ms   = max(start_ms + 10, min(end_ms, source_duration_ms))
+
+                            # Slice audio
+                            clip = source_audio[start_ms:end_ms]
+                            clip_path = os.path.join(clips_dir, f"ref_clip_{i:04d}.wav")
+                            clip.export(clip_path, format="wav")
+                            resliced_count += 1
+
+                            # Build merged line: preserve metadata from existing line if available
+                            if i < len(existing_lines):
+                                line = existing_lines[i].copy()
+                            else:
+                                line = {
+                                    'voice': ONLINE_VOICES[0] if ONLINE_VOICES else "",
+                                    'pitch': 0,
+                                    'volume': 1.0,
+                                    'scene_id': "",
+                                    'persona': "",
+                                    'speed': 1.0,
+                                    'as_spoken_text': ""
+                                }
+
+                            line['start_sec']    = parsed['start_sec']
+                            line['duration_sec'] = parsed['duration_sec']
+                            line['text']         = parsed['text']
+                            line['source_text']  = parsed['text']
+                            line['ref_audio']    = clip_path
+                            line['line_index']   = i
+                            merged_lines.append(line)
+
+                            if i < 15:
+                                preview_data.append([
+                                    i + 1,
+                                    f"{parsed['start_sec']:.3f}s",
+                                    f"{(parsed['start_sec'] + parsed['duration_sec']):.3f}s",
+                                    f"{parsed['duration_sec']:.3f}s",
+                                    "✅" if os.path.exists(clip_path) else "❌",
+                                    parsed['text']
+                                ])
+
+                        # Save to ALL DB states
+                        for ctx in ['base', 'translation', 'ai_first', 'standard', 'dubbing']:
+                            branch = service.db.load_project(service.current_project_id, ctx)
+                            if ctx == 'base' or not branch:
+                                # For base (or missing branch), use merged_lines directly
+                                service.db.save_project_state(service.current_project_id, merged_lines, ctx)
+                            else:
+                                # For downstream branches: update timing, text, ref_audio
+                                b_lines = branch.get("lines", [])
+                                for i2, ml in enumerate(merged_lines):
+                                    if i2 < len(b_lines):
+                                        b_lines[i2]['start_sec']   = ml['start_sec']
+                                        b_lines[i2]['duration_sec'] = ml['duration_sec']
+                                        b_lines[i2]['ref_audio']   = ml['ref_audio']
+                                        b_lines[i2]['text']        = ml['text']
+                                        b_lines[i2]['source_text'] = ml['source_text']
+                                    else:
+                                        # New line — append with full metadata
+                                        b_lines.append(ml.copy())
+                                # Trim if lines were deleted
+                                b_lines = b_lines[:len(merged_lines)]
+                                service.db.save_project_state(service.current_project_id, b_lines, ctx)
+
+                        # Update txc_table too so UI reflects the new lines
+                        status_msg = (
+                            f"✅ Saved {len(merged_lines)} lines | "
+                            f"Re-sliced {resliced_count} audio clips | "
+                            f"All DB states updated."
+                        )
+                        return status_msg, preview_data
+
+                    except Exception as e:
+                        import traceback
+                        traceback.print_exc()
+                        return f"❌ Error: {str(e)}", []
+
+                # ── Wire up assistant tools (reuse the same algos from SRT Processing notepad) ──
+                def _txc_srt_parse(text):
+                    import re
+                    from tts_utils import timestamp_to_seconds
+                    blocks = text.strip().split("\n\n")
+                    entries = []
+                    RE_TS = re.compile(r"(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,.]\d{3})")
+                    for block in blocks:
+                        lines_b = block.strip().split("\n")
+                        if len(lines_b) < 2: continue
+                        m = RE_TS.search(lines_b[0])
+                        text_start = 1
+                        if not m and len(lines_b) >= 2:
+                            m = RE_TS.search(lines_b[1])
+                            text_start = 2
+                        if not m: continue
+                        start_sec = timestamp_to_seconds(m.group(1))
+                        end_sec   = timestamp_to_seconds(m.group(2))
+                        raw_text  = " ".join(lines_b[text_start:])
+                        entries.append({"start_sec": start_sec, "end_sec": end_sec,
+                                        "duration_sec": end_sec - start_sec, "text": raw_text.strip()})
+                    return entries
+
+                def _txc_srt_write(entries):
+                    from tts_utils import seconds_to_timestamp
+                    out = []
+                    for i, e in enumerate(entries):
+                        out.append(str(i + 1))
+                        out.append(f"{seconds_to_timestamp(e['start_sec'])} --> {seconds_to_timestamp(e['start_sec'] + e['duration_sec'])}")
+                        out.append(e['text'])
+                        out.append("")
+                    return "\n".join(out)
+
+                def txc_srt_resolve_overlaps(content, history):
+                    history = _push_history(content, history)
+                    if not content or not content.strip(): return content, "⚠️ Empty.", history
+                    try:
+                        entries = _txc_srt_parse(content)
+                        if not entries: return content, "⚠️ No valid blocks found.", history
+                        entries.sort(key=lambda x: x["start_sec"])
+                        count = 0
+                        for i in range(1, len(entries)):
+                            prev, curr = entries[i-1], entries[i]
+                            if curr["start_sec"] < prev["start_sec"] + prev["duration_sec"]:
+                                target_end = curr["start_sec"] - 0.05
+                                if target_end > prev["start_sec"]:
+                                    prev["duration_sec"] = round(target_end - prev["start_sec"], 3)
+                                else:
+                                    curr["start_sec"] = round(prev["start_sec"] + prev["duration_sec"] + 0.05, 3)
+                                    curr["end_sec"]   = curr["start_sec"] + curr["duration_sec"]
+                                count += 1
+                        return _txc_srt_write(entries), f"✅ Resolved {count} overlaps.", history
+                    except Exception as e:
+                        return content, f"❌ Error: {e}", history
+
+                def txc_srt_calc_blanks(content, history):
+                    history = _push_history(content, history)
+                    if not content or not content.strip(): return content, "⚠️ Empty.", history
+                    try:
+                        entries = _txc_srt_parse(content)
+                        if not entries: return content, "⚠️ No valid blocks found.", history
+                        count = 0
+                        for i, curr in enumerate(entries):
+                            if (curr["start_sec"] == 0.0 and curr["duration_sec"] == 0.0) or curr["duration_sec"] <= 0.05:
+                                chars = max(1, len("".join(curr["text"].split())))
+                                est   = max(1.5, round(chars / 14.0, 3))
+                                curr["start_sec"]   = 0.0 if i == 0 else round(entries[i-1]["start_sec"] + entries[i-1]["duration_sec"] + 0.3, 3)
+                                curr["duration_sec"] = est
+                                curr["end_sec"]     = curr["start_sec"] + est
+                                count += 1
+                        return _txc_srt_write(entries), f"✅ Calculated {count} blank durations.", history
+                    except Exception as e:
+                        return content, f"❌ Error: {e}", history
+
+                def txc_srt_rebalance(content, history):
+                    history = _push_history(content, history)
+                    if not content or not content.strip(): return content, "⚠️ Empty.", history
+                    try:
+                        entries = _txc_srt_parse(content)
+                        if len(entries) < 2: return content, "⚠️ Need at least 2 entries.", history
+                        count = 0; i = 0; new_entries = []
+                        while i < len(entries):
+                            group = [entries[i]]; j = i + 1
+                            while j < len(entries) and abs(entries[j]["start_sec"] - entries[i]["start_sec"]) < 0.05 and abs(entries[j]["end_sec"] - entries[i]["end_sec"]) < 0.05:
+                                group.append(entries[j]); j += 1
+                            if len(group) > 1:
+                                total_dur = group[0]["end_sec"] - group[0]["start_sec"]
+                                chars = [max(1, len("".join(g["text"].split()))) for g in group]
+                                total_c = sum(chars); cur = group[0]["start_sec"]
+                                for idx2, g in enumerate(group):
+                                    g["start_sec"]   = round(cur, 3)
+                                    g["duration_sec"] = round((chars[idx2] / total_c) * total_dur, 3)
+                                    g["end_sec"]     = g["start_sec"] + g["duration_sec"]
+                                    cur = g["end_sec"]; count += 1
+                            new_entries.extend(group); i = j
+                        return _txc_srt_write(new_entries), f"✅ Re-balanced {count} entries.", history
+                    except Exception as e:
+                        return content, f"❌ Error: {e}", history
+
+                # ── Event bindings for the Fine-Tuning Editor ──
+                txc_srt_editor.blur(
+                    fn=_push_history,
+                    inputs=[txc_srt_editor, txc_srt_history],
+                    outputs=[txc_srt_history],
+                    queue=False
+                )
+                
+                txc_srt_undo_btn.click(
+                    fn=_pop_history,
+                    inputs=[txc_srt_editor, txc_srt_history],
+                    outputs=[txc_srt_editor, txc_srt_history, txc_srt_status],
+                    queue=False
+                )
+
+                txc_srt_load_btn.click(
+                    fn=txc_srt_load_editor,
+                    inputs=[txc_srt_editor, txc_srt_history],
+                    outputs=[txc_srt_editor, txc_srt_status, txc_srt_history, txc_srt_original],
+                    queue=False
+                )
+                
+                txc_srt_toggle_diff_btn.click(
+                    fn=txc_srt_toggle_diff,
+                    inputs=[txc_srt_editor, txc_srt_original, txc_srt_diff_active],
+                    outputs=[txc_srt_editor, txc_srt_diff_html, txc_srt_diff_active, txc_srt_status],
+                    queue=False
+                )
+                txc_srt_save_btn.click(
+                    fn=txc_srt_save_and_reslice,
+                    inputs=[txc_srt_editor, txc_file],
+                    outputs=[txc_srt_status, txc_srt_preview]
+                )
+                txc_srt_resolve_btn.click(
+                    fn=txc_srt_resolve_overlaps,
+                    inputs=[txc_srt_editor, txc_srt_history],
+                    outputs=[txc_srt_editor, txc_srt_status, txc_srt_history],
+                    queue=False
+                )
+                txc_srt_blanks_btn.click(
+                    fn=txc_srt_calc_blanks,
+                    inputs=[txc_srt_editor, txc_srt_history],
+                    outputs=[txc_srt_editor, txc_srt_status, txc_srt_history],
+                    queue=False
+                )
+                txc_srt_rebalance_btn.click(
+                    fn=txc_srt_rebalance,
+                    inputs=[txc_srt_editor, txc_srt_history],
+                    outputs=[txc_srt_editor, txc_srt_status, txc_srt_history],
+                    queue=False
+                )
+
             with gr.Tab("🌍 Translator (ဘာသာပြန်စတူဒီယို)"):
                 gr.Markdown("### 🌍 English → Myanmar Neural Translation\nLoad a project to translate all lines at once using Gemini AI.")
                 with gr.Row(visible=False):
@@ -4816,9 +5244,17 @@ def create_ui():
                             if not service.current_project_id:
                                 return "", "⚠️ No active database project loaded. Please go to the Dubbing Studio or Transcriber tab and open/create a project first.", []
                             try:
-                                proj = service.db.load_project(service.current_project_id)
+                                # Prefer 'translation' state (Myanmar translated text);
+                                # fall back to 'base' (raw transcription) if not translated yet.
+                                proj = service.db.load_project(service.current_project_id, 'translation')
+                                if not proj or not proj.get("lines"):
+                                    proj = service.db.load_project(service.current_project_id, 'base')
                                 if not proj or not proj.get("lines"):
                                     return "", "⚠️ The active database project has no subtitle lines yet.", []
+
+                                # Also load base lines to detect untranslated lines
+                                proj_base = service.db.load_project(service.current_project_id, 'base')
+                                base_lines = proj_base.get("lines", []) if proj_base else []
                                 
                                 from tts_utils import seconds_to_timestamp
                                 lines_str = []
@@ -4826,7 +5262,12 @@ def create_ui():
                                 for i, line in enumerate(proj["lines"]):
                                     start = seconds_to_timestamp(line['start_sec'])
                                     end = seconds_to_timestamp(line['start_sec'] + line['duration_sec'])
-                                    text = line['text']
+                                    
+                                    # Use translated text; if identical to original (untranslated), fall back to base
+                                    trans_text = line.get('text', '')
+                                    orig_text = base_lines[i].get('text', '') if i < len(base_lines) else ''
+                                    text = trans_text if (trans_text and trans_text != orig_text) else orig_text
+                                    
                                     lines_str.append(f"{i+1}\n{start} --> {end}\n{text}\n\n")
                                     
                                     if i < 15:
@@ -4845,7 +5286,7 @@ def create_ui():
                                         ])
                                     
                                 content = "".join(lines_str)
-                                return content, f"✅ Successfully loaded {len(proj['lines'])} lines from Active DB Project: '{proj['name']}'.", preview_data
+                                return content, f"✅ Loaded {len(proj['lines'])} lines (translated) from Active DB Project: '{proj['name']}'.", preview_data
                             except Exception as e:
                                 return "", f"❌ Error loading active project from DB: {str(e)}", []
 
@@ -4902,27 +5343,21 @@ def create_ui():
                                     merged_lines.append(line)
                                     
                                 service.db.save_project_state(service.current_project_id, merged_lines, 'base')
-                                # Fix M1: Propagate notepad timing/text edits to all rendering branches
+                                # Propagate notepad edits (timing AND text) to all rendering branches.
+                                # Text always overwrites all branches since the notepad is the user's
+                                # explicit edit. source_text separately preserves the English original.
                                 for ctx in ['dubbing', 'ai_first', 'standard', 'translation']:
                                     branch_data = service.db.load_project(service.current_project_id, ctx)
                                     if branch_data:
                                         b_lines = branch_data.get("lines", [])
                                         for i2, parsed2 in enumerate(merged_lines):
                                             if i2 < len(b_lines):
+                                                # Always sync timing from notepad
                                                 b_lines[i2]['start_sec'] = parsed2['start_sec']
                                                 b_lines[i2]['duration_sec'] = parsed2['duration_sec']
-                                                
-                                                # Check if the line is untranslated (text is equal to old source_text, empty, or equal to old base text)
-                                                old_src = b_lines[i2].get('source_text', '')
-                                                curr_text = b_lines[i2].get('text', '')
-                                                old_base_text = existing_lines[i2].get('text', '') if i2 < len(existing_lines) else ''
-                                                
-                                                is_untranslated = (not curr_text or curr_text == old_src or curr_text == old_base_text)
-                                                
-                                                if is_untranslated:
-                                                    b_lines[i2]['text'] = parsed2['text']
-                                                
-                                                # Always keep source_text updated to the new original/transcribed English reference text
+                                                # Always sync text — user explicitly edited it in the notepad
+                                                b_lines[i2]['text'] = parsed2['text']
+                                                # source_text tracks the original English reference separately
                                                 b_lines[i2]['source_text'] = parsed2['text']
                                         service.db.save_project_state(service.current_project_id, b_lines, ctx)
                                 service.current_srt_entries = merged_lines
@@ -5163,9 +5598,16 @@ def create_ui():
                         gr.Markdown("### ➕ Custom Character Management Panel")
                         new_actor_name = gr.Textbox(label="New Actor Name")
                         new_actor_gender = gr.Dropdown(label="Gender", choices=["Male", "Female"])
-                        new_actor_voice = gr.Dropdown(label="Voice", choices=CINEMATIC_VOICES, value=CINEMATIC_VOICES[0])
+                        new_actor_voice = gr.Dropdown(label="Voice", choices=CINEMATIC_VOICES, value=CINEMATIC_VOICES[0], allow_custom_value=True)
                         new_actor_preset = gr.Dropdown(label="Preset", choices=PERSONA_PRESETS, value=PERSONA_PRESETS[0])
-                        new_actor_custom = gr.Textbox(label="Custom Prompt", lines=2, visible=False, interactive=True)
+                        new_actor_custom = gr.Textbox(
+                            label="Custom Prompt",
+                            lines=2,
+                            visible=True,
+                            interactive=True,
+                            placeholder="(Select 'Custom Prompt' preset above to enable)",
+                            render=True
+                        )
                         with gr.Row():
                             add_actor_btn = gr.Button("➕ Add Character", variant="secondary")
                             delete_actor_btn = gr.Button("🗑️ Delete Character", variant="stop")
@@ -6008,10 +6450,14 @@ def create_ui():
 
         # ── AI-FIRST & DECOUPLED STUDIO EVENT HANDLERS ──
         # Custom Actor preset/custom prompt visibility
-        def on_preset_change(val):
-            return gr.update(visible=(val == "Custom Prompt"), interactive=True)
-        cast_persona_preset.change(on_preset_change, [cast_persona_preset], [cast_persona_custom], queue=False)
-        new_actor_preset.change(on_preset_change, [new_actor_preset], [new_actor_custom], queue=False)
+        cast_persona_preset.change(
+            lambda val: gr.update(visible=(val == "Custom Prompt"), interactive=True),
+            [cast_persona_preset], [cast_persona_custom], queue=False
+        )
+        new_actor_preset.change(
+            lambda val: gr.update(visible=(val == "Custom Prompt"), interactive=True),
+            [new_actor_preset], [new_actor_custom], queue=False
+        )
 
         # Intelligent Gender & AI Voice Alignment (ကျား/မ နှင့် AI အသံ တိုက်ရိုက်ချိတ်ဆက်မှုစနစ်)
         def on_voice_change_gender_match(voice):
@@ -6551,7 +6997,7 @@ def create_ui():
         )
         
         vp_persona_preset.change(
-            on_preset_change,
+            lambda val: gr.update(visible=(val == "Custom Prompt"), interactive=True),
             [vp_persona_preset],
             [vp_persona_custom],
             queue=False

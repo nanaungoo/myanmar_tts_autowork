@@ -4733,3 +4733,89 @@ python3 -c "import ast; ast.parse(open('tts_gui.py').read()); ast.parse(open('tt
 
 **Commands:**
 - `python3 -m py_compile tts_gui.py`
+
+---
+
+## ✅ Task: SRT Fine-Tuning Editor in Transcribe Tab
+**Date:** 2026-05-27
+
+### User Intent
+Transcribe Tab တွင် SRT Notepad Editor ထည့်ပေးရန် — အသစ်ထည့်သော line များသည် ref_audio ရရှိရမည်။
+
+### AI Reasoning (Why)
+AI dubbing pipeline တွင် line တိုင်းသည် `(original voice clip, translated text)` pair လိုအပ်သည်။ SRT Processing notepad တွင် line ထည့်လျှင် source audio မရှိသောကြောင့် ref_audio = "" ဖြစ်နေသည်။ Transcribe tab တွင် source audio file ရှိသည့်အတွက် re-slice ပြုလုပ်နိုင်သည်။
+
+### Implementation Details
+- `txc_area` Column ထဲတွင် `gr.Accordion("📝 SRT Fine-Tuning Editor")` ထည့်သည်
+- `txc_srt_load_editor()`: DB base state မှ SRT text format သို့ load လုပ်သည်
+- `txc_srt_save_and_reslice()`: 
+  - SRT parse → pydub slice source audio per line
+  - Clamp timing to source duration
+  - Preserve existing voice/persona metadata for old lines
+  - Save to ALL DB states (base, translation, ai_first, standard, dubbing)
+  - New lines get proper ref_audio clip ✅
+  - Deleted lines get trimmed ✅
+- Assistant tools: resolve overlaps, calc blanks, rebalance (inline, no duplication)
+- Falls back to DB stored source_file if txc_file widget is empty
+
+### Key Bug Fixed
+- New notepad lines ထည့်လျှင် ref_audio = "" → AI synthesis မှ silence/wrong audio ရသည်
+- Fix: Transcribe stage တွင် edit → re-slice → all lines have valid ref_audio
+
+### Terminal Commands
+```bash
+python3 -c "import ast; ast.parse(open('tts_gui.py').read()); print('✅ Syntax OK')"
+```
+
+---
+### Task Name: Implement Undo Function in SRT Fine-Tuning Editor
+**User Intent:** The user wanted to add an undo functionality to the SRT Fine-Tuning Editor so that accidental modifications (adding, deleting, splitting lines) can be easily reverted.
+**AI Reasoning (Why):** To provide a robust undo system without severely impacting performance, I utilized Gradio's `gr.State` to maintain a history stack (up to 50 entries). The state is updated when the user blurs (clicks away from) the textbox or when they use any of the SRT Assistant Tools (like Auto-Resolve Overlaps). This avoids the heavy performance cost of capturing every single keystroke while still capturing manual text edits and bulk tool modifications.
+**Implementation Details:** 
+- Added `txc_srt_history = gr.State([])` near the `txc_srt_editor`.
+- Added an "Undo" button (`txc_srt_undo_btn`).
+- Implemented `_push_history` to save the state and `_pop_history` to retrieve the previous state.
+- Bound `txc_srt_editor.blur` to push the manual edits to the history stack.
+- Updated `txc_srt_load_editor`, `txc_srt_resolve_overlaps`, `txc_srt_calc_blanks`, and `txc_srt_rebalance` to push the current text state into history *before* applying their respective text transformations.
+- Bound the "Undo" button to pop the last state and update the editor text and status.
+**Efficiency/Performance note:** Using the `.blur()` event on the `gr.Textbox` significantly reduces the number of state updates compared to tracking the `.change()` event, ensuring that the interface remains snappy and the undo stack isn't flooded with single-character changes.
+
+
+---
+### Task Name: SRT Fine-Tuning Editor တွင် Undo Function ထည့်သွင်းခြင်း
+**User Intent:** SRT Fine-Tuning Editor တွင် မတော်တဆ စာသားပြင်ဆင်မိခြင်းများ (စာကြောင်းအသစ်ထည့်ခြင်း၊ ဖျက်ခြင်း၊ ခွဲခြင်း) ကို ပြန်လည်ပြင်ဆင်နိုင်ရန် (Undo) လုပ်ဆောင်ချက်ကို ထည့်သွင်းပေးလိုခြင်းဖြစ်သည်။
+**AI Reasoning (Why):** Undo စနစ်ကို ဖန်တီးရာတွင် စနစ်၏ Performance မထိခိုက်စေရန် Gradio ၏ `gr.State` ကို အသုံးပြုပြီး History Stack (အများဆုံး ၅၀) ကို မှတ်သားစေခဲ့သည်။ စာသားရိုက်ထည့်ပြီးတိုင်း မှတ်သားခြင်း (Change event) သည် Performance ကို ထိခိုက်စေနိုင်သောကြောင့်၊ အသုံးပြုသူက Textbox မှ အပြင်သို့ Click နှိပ်လိုက်ချိန် (`.blur` event) နှင့် Auto-Resolve Overlaps ကဲ့သို့သော Assistant Tool များကို အသုံးပြုချိန်များတွင်သာ မှတ်သားစေရန် (State Update) ပြုလုပ်ထားသည်။
+**Implementation Details:** 
+- `txc_srt_editor` အနီးတွင် `txc_srt_history = gr.State([])` ကို ထည့်သွင်းခဲ့သည်။
+- "Undo" ခလုတ် (`txc_srt_undo_btn`) အသစ်ကို ဖန်တီးထည့်သွင်းခဲ့သည်။
+- State မှတ်သားရန် `_push_history` နှင့် ပြန်လည်ခေါ်ယူရန် `_pop_history` function များကို ရေးသားခဲ့သည်။
+- `txc_srt_editor.blur` ကို အသုံးပြု၍ manual edit များကို history stack သို့ push ပြုလုပ်စေခဲ့သည်။
+- `txc_srt_load_editor`, `txc_srt_resolve_overlaps`, `txc_srt_calc_blanks`, နှင့် `txc_srt_rebalance` တို့တွင် စာသားများကို မပြောင်းလဲမီ လက်ရှိစာသားကို history ထဲသို့ အရင်ထည့်သွင်း (push) စေရန် ပြင်ဆင်ခဲ့သည်။
+- "Undo" ခလုတ်ကို နှိပ်လျှင် နောက်ဆုံး state ကို pop လုပ်ပြီး editor text နှင့် status ကို update ပြုလုပ်စေရန် ချိတ်ဆက် (Bind) ပေးခဲ့သည်။
+**Efficiency/Performance note:** `gr.Textbox` ၏ `.blur()` event ကို အသုံးပြုခြင်းသည် `.change()` event ကို အသုံးပြုခြင်းထက် State အပြောင်းအလဲ အကြိမ်အရေအတွက်ကို များစွာ လျှော့ချပေးနိုင်ပြီး၊ Undo stack တွင် စာလုံးတစ်လုံးချင်းစီ ပြောင်းလဲမှုများဖြင့် ပြည့်နှက်နေခြင်းကို ရှောင်ရှားနိုင်ကာ Interface ကို ပိုမိုမြန်ဆန်စေပါသည်။
+**Terminal Commands:** None
+
+
+---
+### Task Name: Implement Toggleable Inline Diff Viewer for SRT Editor
+**User Intent:** အသုံးပြုသူသည် SRT Fine-Tuning Editor တွင် ပြင်ဆင်ထားသော စာသားများနှင့် မူလစာသားများကို Code Editor များကဲ့သို့ Diff View ဖြင့် နှိုင်းယှဉ်ကြည့်ရှုနိုင်ရန် တောင်းဆိုခဲ့သည်။
+**AI Reasoning (Why):** ပြင်ဆင်ထားမှုများကို ရှင်းလင်းစွာ မြင်တွေ့နိုင်ရန်နှင့် မှားယွင်းပြင်ဆင်မိခြင်းများကို အလွယ်တကူ စစ်ဆေးနိုင်ရန် Python ၏ built-in `difflib.HtmlDiff()` ကို အသုံးပြုခဲ့သည်။ Gradio တွင် native diff editor မရှိသော်လည်း၊ `difflib` မှ ထုတ်ပေးသော HTML ကို `gr.HTML` component ထဲသို့ တိုက်ရိုက်ထည့်သွင်းခြင်းဖြင့် အလွန်ရှင်းလင်းပြီး professional ကျသော side-by-side diff view ကို ဖန်တီးနိုင်ခဲ့သည်။ Performance ထိခိုက်မှုမရှိစေရန် Diff View ကို အမြဲတမ်းမပြဘဲ Toggle button ဖြင့်သာ ဖွင့်/ပိတ် ပြုလုပ်နိုင်ရန် စီစဉ်ခဲ့သည်။
+**Implementation Details:** 
+- `txc_srt_original` state အသစ်တစ်ခုကို ဖန်တီးပြီး `txc_srt_load_editor` မှတ်သားရာတွင် မူလစာသား (original text) ကိုပါ သိမ်းဆည်းစေခဲ့သည်။
+- 📝 SRT Content Editor အောက်တွင် `txc_srt_diff_html` (gr.HTML) ကို ဖန်တီးပြီး မူလက ဖျောက် (visible=False) ထားခဲ့သည်။
+- `"🔍 Toggle Diff View"` ခလုတ်ကို ထည့်သွင်းပြီး `txc_srt_toggle_diff` function ဖြင့် ချိတ်ဆက်ပေးခဲ့သည်။
+- ၎င်း function သည် မူလစာသားနှင့် ပြင်ဆင်ထားသော စာသားကို ယှဉ်ပြီး အစိမ်း/အနီ အရောင်များဖြင့် CSS style ထည့်သွင်းထားသော HTML table ထုတ်ပေးကာ `txc_srt_editor` ကို ဖျောက်ပြီး diff view ကို ပြသပေးသည်။ ပြန်နှိပ်လျှင် diff view ကို ဖျောက်ပြီး editor ကို ပြန်ပြပေးသည်။
+**Efficiency/Performance note:** Diff တွက်ချက်ခြင်းကို ခလုတ်နှိပ်ချိန် (on-demand) တွင်သာ ပြုလုပ်သဖြင့် UI ၏ အခြားလုပ်ဆောင်ချက်များကို နှေးကွေးစေခြင်းမရှိပါ။ `queue=False` အသုံးပြုထားသဖြင့် ခလုတ်နှိပ်သည်နှင့် ချက်ချင်း (instantly) diff view ပေါ်လာမည်ဖြစ်သည်။
+**Terminal Commands:** None
+
+
+---
+### Task Name: Refactor SRT Editor Layout for Full Width
+**User Intent:** အသုံးပြုသူသည် SRT Fine-Tuning Editor တွင် စာသားများကို ကျယ်ကျယ်ပြန့်ပြန့် (wide view) ဖြင့် မြင်တွေ့လိုသဖြင့် ဘေးဘက်ရှိ ⚡ SRT Assistant Tools များကို Editor အောက်သို့ ရွှေ့ပေးရန် တောင်းဆိုခဲ့သည်။
+**AI Reasoning (Why):** မူလက `gr.Column(scale=2)` နှင့် `gr.Column(scale=1)` ဖြင့် Editor နှင့် Tool ခလုတ်များကို ဘေးတိုက် (side-by-side) ထားရှိခဲ့သဖြင့် Editor ၏ မျက်နှာပြင် အကျယ်မှာ ၂ ပုံသာ ရရှိခဲ့သည်။ ယခုအခါ ဘေးတိုက်ခွဲခြားမှုကို ဖယ်ရှားလိုက်ပြီး Editor ကို 100% width ရယူစေကာ Assistant Tool များကို `gr.Accordion` (ခေါက်သိမ်းနိုင်သော box) ဖြင့် Editor အောက်ရှိ action button များအောက်တွင် ထည့်သွင်းပေးလိုက်သည်။
+**Implementation Details:** 
+- `with gr.Column(scale=2):` နှင့် `with gr.Column(scale=1):` ကို ဖယ်ရှားလိုက်သည်။
+- Assistant Tool ခလုတ်များကို `with gr.Accordion("⚡ SRT Assistant Tools (Auto-fix timing issues)", open=False):` အောက်တွင် ပြောင်းရွှေ့ထည့်သွင်းခဲ့သည်။
+**Efficiency/Performance note:** Layout ပြောင်းလဲမှုသာဖြစ်သဖြင့် Performance ထိခိုက်မှုမရှိပါ။ UI ပိုမိုရှင်းလင်းသွားပြီး Editor အတွက် နေရာပိုရလာသည်။
+**Terminal Commands:** None
+

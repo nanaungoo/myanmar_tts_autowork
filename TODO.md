@@ -1,6 +1,8 @@
 # 📋 Project Roadmap: Myanmar TTS
 
 ## ✅ Completed
+- [x] **SRT Toggleable Diff Viewer:** Implemented an inline, color-coded HTML Diff viewer in the SRT Fine-Tuning Editor using `difflib`. Allows users to visually compare their edits against the original loaded transcription with a quick toggle button.
+- [x] **SRT Undo Stack:** Added a full-history undo function (max 50 states) with a "↩️ Undo" button inside the SRT Fine-Tuning Editor, capturing manual edits via \`.blur()\` and auto-assistant tool changes to prevent accidental data loss.
 - **Phase 1: Analysis & Infrastructure**
     - [x] Initial codebase audit and established `GEMINI.md` protocols.
     - [x] Set up isolated Ubuntu testing environment (`venv`).
@@ -484,3 +486,4 @@
     - [x] **Auto-Resolve Overlaps (Snap Sweep):** Coded an offline Snap Sweep timing solver that automatically detects overlapping timecodes and adjusts timings with a safe 0.05-second boundary.
     - [x] **Auto-Calculate Blank Durations:** Built a 14-CPS Burmese reading rate duration estimator that scans SRT lines with `00:00:00` timestamps, auto-allocates durations based on target characters count, and chains start times sequentially after preceding clips.
     - [x] **Proportional Re-balance:** Engineered a proportional split timing weight distributor. Groups consecutive dialogue segments with identical timestamps (split blocks) and dynamically rebalances their start/end intervals proportionally to character lengths, down to the exact millisecond.
+    - [x] **SRT Fine-Tuning Undo:** Implemented a robust 50-state undo stack for the SRT Fine-Tuning Editor, utilizing `.blur()` events to track manual edits and automated snapshots to safeguard Assistant Tool changes.
