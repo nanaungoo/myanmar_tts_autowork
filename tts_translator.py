@@ -535,17 +535,32 @@ class AITranslator:
 
         max_retries = 5
         retry_count = 0
+        last_error = "Unknown Error"
         while retry_count < max_retries:
             try:
                 response = await self._perform_request(payload, headers)
                 
                 if response.status_code == 429:
                     retry_count += 1
+                    last_error = "429 Quota Exceeded"
                     await self._handle_429(retry_count)
                     continue
                 
                 if response.status_code in (500, 503, 504):
                     retry_count += 1
+                    last_error = f"HTTP {response.status_code} Server Error"
+                    
+                    # GRACEFUL FALLBACK: If Gemini API fails internally due to multimodal audio inlineData limits, strip it and try text-only.
+                    if self.vendor == "gemini" and "contents" in payload and isinstance(payload["contents"], list):
+                        try:
+                            parts = payload["contents"][0].get("parts", [])
+                            original_len = len(parts)
+                            payload["contents"][0]["parts"] = [p for p in parts if "inlineData" not in p]
+                            if len(payload["contents"][0]["parts"]) < original_len:
+                                logger.warning(f"⚠️ Stripped multimodal audio from payload due to HTTP {response.status_code}. Retrying as text-only...")
+                        except Exception as parse_e:
+                            pass
+                    
                     await asyncio.sleep(2 ** retry_count)
                     continue
                     
@@ -554,11 +569,12 @@ class AITranslator:
                 
             except Exception as e:
                 retry_count += 1
+                last_error = str(e)
                 if retry_count >= max_retries: 
-                    return None, str(e)
+                    return None, f"Max Retries Reached: {last_error}"
                 await asyncio.sleep(2 ** retry_count)
                 
-        return None, "Max Retries Reached"
+        return None, f"Max Retries Reached. Last issue: {last_error}"
 
     async def _wait_for_global_cooldown(self) -> None:
         wait_time = self.global_cooldown - time.time()

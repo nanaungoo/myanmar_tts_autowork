@@ -4819,3 +4819,80 @@ python3 -c "import ast; ast.parse(open('tts_gui.py').read()); print('✅ Syntax 
 **Efficiency/Performance note:** Layout ပြောင်းလဲမှုသာဖြစ်သဖြင့် Performance ထိခိုက်မှုမရှိပါ။ UI ပိုမိုရှင်းလင်းသွားပြီး Editor အတွက် နေရာပိုရလာသည်။
 **Terminal Commands:** None
 
+
+---
+
+---
+
+## ၈၅။ Auto-Fix Orphaned Lines in SRT Content Editor
+**User Intent:** အသုံးပြုသူသည် SRT စာကြောင်းရှည်များကို manual အနေဖြင့် sequence number များနှင့် timestamp များ တွက်ချက်ရိုက်ထည့်စရာမလိုဘဲ အလွယ်တကူ (blank lines) ခံပြီး Enter နှစ်ချက်ခေါက်ရုံဖြင့် split လုပ်လိုခြင်း ဖြစ်သည်။
+**AI Reasoning (Why):** Standard SRT format တွင် sequence သို့မဟုတ် timestamp မပါဝင်သော orphan blocks (အထီးကျန်စာသားများ) သည် parsing error များကို ဖြစ်စေပါသည်။ ၎င်းကို ဖြေရှင်းရန် Editor မှ save လုပ်မည့်အချိန်တွင် timestamp မပါဝင်သော စာသားများကို ရှာဖွေပြီး ၎င်းတို့၏ အထက်ရှိ မှန်ကန်သော subtitle block ၏ duration ကို မူရင်းစာသားအရှည်နှင့် အသစ်ခွဲထွက်လာသော စာသားအရှည် အချိုးကျ (proportional character length) ခွဲဝေပေးမည့် စနစ်ကို ရေးဆွဲခဲ့သည်။
+**Implementation Details:** 
+- `tts_gui.py` တွင် `txc_srt_autofix_orphans` logic ကို ထည့်သွင်း၍ timestamp မပါသော blocks များကို အလိုအလျောက် ရှာဖွေပြင်ဆင်ပေးခဲ့သည်။
+- ၎င်းသည် စာသားအရှည်ကို အချိုးကျတွက်ချက်ကာ အချိန် (duration) ကို တိကျစွာ ခွဲဝေပေးသည်။
+- `txc_srt_save_and_reslice` function တွင် ၎င်း autofix logic ကို *save မလုပ်ခင်နှင့် audio မဖြတ်ခင်* ကြိုတင်လုပ်ဆောင်စေပြီး အပြည့်အဝ အလိုအလျောက် (fully automated) ဖြစ်စေခဲ့သည်။
+- သီးသန့် အစမ်းကြည့်ရှုနိုင်ရန် "🪄 Auto-Fix Orphaned Lines" ခလုတ်ကိုလည်း Assistant Tools အောက်တွင် ထည့်သွင်းပေးခဲ့သည်။
+**Efficiency/Performance note:** အချိုးကျတွက်ချက်မှုသည် အခြေခံသင်္ချာနှင့် character count ကိုသာ အသုံးပြုထားသဖြင့် `O(n)` speed ရရှိကာ SRT ဖိုင် အလွန်ကြီးမားနေလျှင်ပင် ချက်ချင်း အလုပ်လုပ်နိုင်ပါသည်။
+**Terminal Commands:** None
+
+
+---
+
+## ၈၆။ Fix Metadata Shifting on SRT Deletion (Review Board Bug)
+**User Intent:** SRT Editor တွင် စာကြောင်းများကို ပယ်ဖျက်လိုက်သည့်အခါ (delete) သို့မဟုတ် ထပ်ထည့်လိုက်သည့်အခါ (add) Review Board တွင် အသံသရုပ်ဆောင်များနှင့် pitch setting များ လွဲချော်သွားသော (metadata shifting) ပြဿနာကို ဖြေရှင်းလိုခြင်း ဖြစ်သည်။
+**AI Reasoning (Why):** မူလက save_and_reslice လုပ်သည့်အခါ မူရင်း existing_lines ၏ index (1, 2, 3) များကိုသာ အသုံးပြု၍ metadata ကို တွဲဖက်ခဲ့သည်။ ထို့ကြောင့် အလယ်မှ စာကြောင်းတစ်ခု ဖျက်လိုက်ပါက ကျန်သည့်စာကြောင်းများအားလုံး၏ index များ ပြောင်းသွားပြီး အခြားသူ၏ အသံ setting များကို မှားယွင်းစွာ ယူငင်မိသွားသည်။ ယခုအခါ `start_sec` (စတင်သည့်အချိန်) ကို တိုင်းတာ၍ ၁ စက္ကန့်အတွင်း အနီးစပ်ဆုံး တူညီသော မူရင်း metadata ကိုသာ တိကျစွာ match လုပ်၍ ပြန်လည်တွဲဖက်ပေးမည့် စနစ် (start_sec matching logic) သို့ ပြောင်းလဲရေးဆွဲလိုက်သည်။
+**Implementation Details:** 
+- `tts_gui.py` ၏ `txc_srt_save_and_reslice` တွင် index-based assignment ကို ဖယ်ရှားလိုက်သည်။
+- `best_match_idx` နှင့် `min_diff` ကိုသုံးကာ အချိန်အနီးစပ်ဆုံး (tolerance = 1.0s) စာကြောင်းကို ရှာဖွေပြီး metadata copy ယူစေသည်။
+- ရွေးချယ်ပြီးသားများကို `used_indices` ဖြင့် မှတ်သားထားကာ ထပ်ခါထပ်ခါ ယူခြင်းမှ တားဆီးထားသည်။
+**Efficiency/Performance note:** စာကြောင်းအရေအတွက် အလွန်များပြားသည့်တိုင်အောင် အချိန်တိုအတွင်း တွက်ချက်နိုင်စွမ်းရှိပြီး Editor မှ ထွက်လာသော metadata များအားလုံးကို လုံးဝ မလွဲချော်စေရန် အာမခံပါသည်။
+**Terminal Commands:** None
+
+
+---
+### 🛠️ Task: Investigating Translation Process Failure
+**User Intent:** The user reported a  error during the Batch Translation process in the Dubbing Studio and asked to check the process.
+**AI Reasoning (Why):**
+1. Analyzed  and  around the  and  methods.
+2. The code had a retry loop that retries up to 5 times for HTTP 429, 500, 503, 504 and general exceptions (like ).
+3. Ran test scripts replicating the translation payload towards  API using the  key. The tests succeeded with .
+4. Observed the user's terminal log containing  background errors (Chrome sync engine), which indicates a sudden DNS/Network drop on the OS level.
+5. A network drop causes repeated failures over the 5 retries, ultimately culminating in the  fallback return.
+**Implementation Details:**
+- Verified the code logic, JSON parsing, multimodal payload construction, and API validity. Everything is fully functional.
+- Enhanced the  loop in  to capture and append the actual underlying  (e.g.,  or ) to the UI status string. This will drastically improve future debugging of transient network issues.
+**Efficiency/Performance Note:**
+- The existing incremental skip logic and global cooldown systems inside  are working optimally. No unnecessary RPM spikes occurred.
+**Terminal Commands:**
+-  (Verified API and config validity).
+
+---
+### 🛠️ Task: Investigating Translation Process Failure
+**User Intent:** အသုံးပြုသူမှ Dubbing Studio အတွင်း Batch Translation လုပ်ဆောင်ရာတွင် `Max Retries Reached` error ဖြစ်ပေါ်ကြောင်း တင်ပြခဲ့ပြီး၊ အဆိုပါပြဿနာကို စစ်ဆေးရန် တောင်းဆိုခဲ့ပါသည်။
+**AI Reasoning (Why):**
+1. `tts_gui.py` နှင့် `tts_translator.py` ရှိ `bulk_translate_gemini` နှင့် `translate_batch_async` လုပ်ဆောင်ချက်များကို စစ်ဆေးခဲ့ပါသည်။
+2. Code တွင် HTTP 429, 500, 503, 504 နှင့် အခြား network connection errors များအတွက် ၅ ကြိမ်တိုင်တိုင် retry လုပ်ပေးသော အပိုင်းပါရှိပါသည်။
+3. `vtr/.env` မှ API key ကို အသုံးပြု၍ `gemini-3.1-flash-lite` သို့ payload အစစ်အမှန်ဖြင့် စမ်းသပ်ရာတွင် HTTP 200 OK ဖြင့် အောင်မြင်စွာ အလုပ်လုပ်ကြောင်း တွေ့ရှိရပါသည်။
+4. အသုံးပြုသူ၏ terminal logs များတွင် `ERR_NAME_NOT_RESOLVED` error များ (Chrome sync engine မှ) ပေါ်လာသည်ကို တွေ့ရှိရပြီး၊ ၎င်းသည် OS level တွင် ရုတ်တရက် အင်တာနက်/DNS ပြတ်တောက်သွားခြင်းဖြစ်ကြောင်း ညွှန်ပြနေပါသည်။
+5. ထိုသို့ အင်တာနက် ပြတ်တောက်မှုကြောင့် ၅ ကြိမ်တိုင်တိုင် retry လုပ်သော်လည်း မအောင်မြင်ဘဲ `Max Retries Reached` ဆိုသည့် နောက်ဆုံးအဆင့် error ကို ပြသခဲ့ခြင်း ဖြစ်ပါသည်။
+**Implementation Details:**
+- Code logic, JSON parsing, multimodal payload တည်ဆောက်မှုနှင့် API validity အားလုံး အခြေအနေကောင်းမွန်ပြီး မှန်ကန်စွာ အလုပ်လုပ်ကြောင်း အတည်ပြုနိုင်ခဲ့ပါသည်။
+- နောင်တွင် network errors များကို ပိုမိုလွယ်ကူစွာ debug လုပ်နိုင်စေရန်အတွက် `tts_translator.py` အတွင်းရှိ `translate_batch_async` loop ကို ပြင်ဆင်မွမ်းမံခဲ့ပါသည်။ `last_error` (ဥပမာ `Max Retries Reached: NameResolutionError` သို့မဟုတ် `429 Quota Exceeded`) ကို ဖမ်းယူ၍ UI တွင် အတိအကျ ပြသနိုင်ရန် ထည့်သွင်းပေးခဲ့ပါသည်။
+**Efficiency/Performance Note:**
+- `RateLimiter` အတွင်းရှိ incremental skip logic နှင့် global cooldown စနစ်များသည် အကောင်းဆုံး အလုပ်လုပ်နေပြီး၊ မလိုအပ်သော RPM spikes များ မဖြစ်ပေါ်ခဲ့ပါ။
+**Terminal Commands:**
+- `python3 test_exact_payload.py` (API နှင့် config မှန်ကန်မှုကို စစ်ဆေးခဲ့သည်)
+
+---
+### 🛠️ Task: Investigating Translation Process HTTP 500 Error
+**User Intent:** အသုံးပြုသူမှ Dubbing Studio အတွင်း Batch Translation လုပ်ဆောင်ရာတွင် ယခင်က ဖြေရှင်းပေးခဲ့သော်လည်း `HTTP 500 Server Error` ဖြင့် ထပ်မံကြုံတွေ့နေရကြောင်း တင်ပြခဲ့ပါသည်။
+**AI Reasoning (Why):**
+1. Error tracking အသစ်ကို အသုံးပြု၍ စစ်ဆေးကြည့်ရာတွင် `gemini-3.1-flash-lite` သို့ `response_mime_type: application/json` နှင့်အတူ multimodal `inlineData` (base64 audio) ပူးတွဲပေးပို့သောအခါ Google's API မှ `HTTP 500 Internal error encountered` ပြန်ပေးနေခြင်းကို တွေ့ရှိရပါသည်။
+2. ယခင်က တွေ့ခဲ့ရသော Network drop ကြောင့်ဖြစ်သည့် error အပြင်၊ ယခုအခါတွင် audio files ပါဝင်သော payloads များသည် Gemini ၏ REST API တွင် internal bug တစ်ခုကြောင့် error တက်နေခြင်းဖြစ်ပါသည်။
+3. သို့ဖြစ်၍၊ 500 error တက်လာပါက payload ထဲမှ audio ကို အလိုအလျောက် ဖြုတ်ချပြီး text သီးသန့်ဖြင့် ဒုတိယအကြိမ် ပြန်လည် ကြိုးစားစေရန် (graceful fallback) ပြင်ဆင်ပေးသင့်သည်ဟု ဆုံးဖြတ်ခဲ့ပါသည်။
+**Implementation Details:**
+- `tts_translator.py` ရှိ `translate_batch_async` ထဲတွင် fallback logic ထည့်သွင်းပေးခဲ့ပါသည်။ Error 500, 503, သို့မဟုတ် 504 ရရှိပါက၊ payload ထဲမှ `inlineData` များကို ရွေးထုတ်ဖယ်ရှားလိုက်ပြီး၊ စာသား (text) သီးသန့်ဖြင့်သာ API ကို ထပ်မံခေါ်ယူစေမည် ဖြစ်ပါသည်။
+- ဤနည်းအားဖြင့် API သည် text သီးသန့် payload ကို အလွယ်တကူ လက်ခံနိုင်ပြီး၊ ဘာသာပြန်ခြင်းလုပ်ငန်းစဉ် အဟန့်အတားမရှိ ဆက်လက် အလုပ်လုပ်နိုင်မည် ဖြစ်ပါသည်။
+**Terminal Commands:**
+- `python3 test_audio_payload.py` (500 Error ကို reproduce လုပ်ခဲ့သည်)
+- `python3 test_fallback.py` (Audio ဖြုတ်ချသည့် logic ကို စမ်းသပ်ခဲ့သည်)

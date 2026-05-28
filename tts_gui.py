@@ -4484,6 +4484,7 @@ def create_ui():
                                     txc_srt_resolve_btn = gr.Button("🎯 Auto-Resolve Overlaps", variant="secondary")
                                     txc_srt_blanks_btn = gr.Button("⏳ Auto-Calculate Blank Durations", variant="secondary")
                                     txc_srt_rebalance_btn = gr.Button("⚖️ Proportional Re-balance", variant="secondary")
+                                    txc_srt_autofix_btn = gr.Button("🪄 Auto-Fix Orphaned Lines", variant="primary")
                                     
                             txc_srt_status = gr.Markdown("Ready. Load the transcription first.")
 
@@ -4569,16 +4570,19 @@ def create_ui():
                     """
                     return gr.update(visible=False), gr.update(visible=True, value=styled_diff), True, "🔍 Showing Diff View. Click toggle again to edit."
 
-                def txc_srt_save_and_reslice(content, source_file_obj):
+                def txc_srt_save_and_reslice(content, source_file_obj, history):
                     """
                     Parse edited SRT, re-slice the source audio for EVERY line (including new ones),
                     and save all DB states with proper ref_audio paths.
                     """
                     if not service.current_project_id:
-                        return "❌ No active project. Connect a workspace first.", []
+                        return content, "❌ No active project. Connect a workspace first.", [], history
 
                     if not content or not content.strip():
-                        return "❌ Editor is empty. Load transcription first.", []
+                        return content, "❌ Editor is empty. Load transcription first.", [], history
+                        
+                    # Auto-fix orphaned lines before saving
+                    content, autofix_msg, history = txc_srt_autofix_orphans(content, history)
 
                     # Resolve source audio path from uploaded file or DB project record
                     audio_path = None
@@ -4601,7 +4605,7 @@ def create_ui():
                             pass
 
                     if not audio_path or not os.path.exists(audio_path):
-                        return "❌ Source audio file not found. Please upload the original media file above first.", []
+                        return content, "❌ Source audio file not found. Please upload the original media file above first.", [], history
 
                     try:
                         from tts_utils import parse_srt, seconds_to_timestamp
@@ -4615,7 +4619,7 @@ def create_ui():
 
                         parsed_lines = parse_srt(tmp_srt)
                         if not parsed_lines:
-                            return "❌ Could not parse any valid SRT blocks. Check the format.", []
+                            return content, "❌ Could not parse any valid SRT blocks. Check the format.", [], history
 
                         # Load source audio once
                         source_audio = AudioSegment.from_file(audio_path)
@@ -4635,6 +4639,7 @@ def create_ui():
                         merged_lines = []
                         preview_data = []
                         resliced_count = 0
+                        used_indices = set()
 
                         for i, parsed in enumerate(parsed_lines):
                             start_ms = int(parsed['start_sec'] * 1000)
@@ -4650,9 +4655,19 @@ def create_ui():
                             clip.export(clip_path, format="wav")
                             resliced_count += 1
 
-                            # Build merged line: preserve metadata from existing line if available
-                            if i < len(existing_lines):
-                                line = existing_lines[i].copy()
+                            # Build merged line: preserve metadata from existing line by matching start_sec
+                            best_match_idx = -1
+                            min_diff = 1.0
+                            for ei, ex_line in enumerate(existing_lines):
+                                if ei in used_indices: continue
+                                diff = abs(ex_line['start_sec'] - parsed['start_sec'])
+                                if diff < min_diff:
+                                    min_diff = diff
+                                    best_match_idx = ei
+                                    
+                            if best_match_idx != -1:
+                                line = existing_lines[best_match_idx].copy()
+                                used_indices.add(best_match_idx)
                             else:
                                 line = {
                                     'voice': ONLINE_VOICES[0] if ONLINE_VOICES else "",
@@ -4711,12 +4726,15 @@ def create_ui():
                             f"Re-sliced {resliced_count} audio clips | "
                             f"All DB states updated."
                         )
-                        return status_msg, preview_data
+                        if "Auto-fixed" in autofix_msg:
+                            status_msg = autofix_msg + " | " + status_msg
+                            
+                        return content, status_msg, preview_data, history
 
                     except Exception as e:
                         import traceback
                         traceback.print_exc()
-                        return f"❌ Error: {str(e)}", []
+                        return content, f"❌ Error: {str(e)}", [], history
 
                 # ── Wire up assistant tools (reuse the same algos from SRT Processing notepad) ──
                 def _txc_srt_parse(text):
@@ -4771,6 +4789,90 @@ def create_ui():
                                 count += 1
                         return _txc_srt_write(entries), f"✅ Resolved {count} overlaps.", history
                     except Exception as e:
+                        return content, f"❌ Error: {e}", history
+
+                def txc_srt_autofix_orphans(content, history):
+                    history = _push_history(content, history)
+                    if not content or not content.strip(): return content, "⚠️ Empty.", history
+                    try:
+                        import re
+                        from tts_utils import timestamp_to_seconds, seconds_to_timestamp
+                        
+                        blocks = content.strip().split('\n\n')
+                        RE_TS = re.compile(r"(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,.]\d{3})")
+                        
+                        entries = []
+                        fixed_count = 0
+                        
+                        for block in blocks:
+                            lines = block.strip().split('\n')
+                            if not lines: continue
+                            
+                            m = None
+                            if len(lines) >= 2:
+                                m = RE_TS.search(lines[1])
+                            elif len(lines) >= 1:
+                                m = RE_TS.search(lines[0])
+                                
+                            if m:
+                                start_sec = timestamp_to_seconds(m.group(1))
+                                end_sec = timestamp_to_seconds(m.group(2))
+                                
+                                text_lines = []
+                                for line in lines:
+                                    if RE_TS.search(line) or line.strip().isdigit():
+                                        continue
+                                    text_lines.append(line)
+                                
+                                entries.append({
+                                    "start_sec": start_sec,
+                                    "end_sec": end_sec,
+                                    "duration_sec": end_sec - start_sec,
+                                    "text": "\n".join(text_lines).strip()
+                                })
+                            else:
+                                if entries:
+                                    prev = entries[-1]
+                                    orphan_text = "\n".join(lines).strip()
+                                    if not orphan_text: continue
+                                    
+                                    prev_text = prev["text"]
+                                    total_dur = prev["duration_sec"]
+                                    
+                                    char_count_prev = max(1, len(prev_text.replace(" ", "").replace("\n", "")))
+                                    char_count_orphan = max(1, len(orphan_text.replace(" ", "").replace("\n", "")))
+                                    total_chars = char_count_prev + char_count_orphan
+                                    
+                                    dur_prev = round(total_dur * (char_count_prev / total_chars), 3)
+                                    dur_orphan = round(total_dur * (char_count_orphan / total_chars), 3)
+                                    
+                                    prev["duration_sec"] = dur_prev
+                                    prev["end_sec"] = prev["start_sec"] + dur_prev
+                                    
+                                    entries.append({
+                                        "start_sec": prev["end_sec"],
+                                        "end_sec": prev["end_sec"] + dur_orphan,
+                                        "duration_sec": dur_orphan,
+                                        "text": orphan_text
+                                    })
+                                    fixed_count += 1
+                                    
+                        out = []
+                        for i, e in enumerate(entries):
+                            out.append(str(i + 1))
+                            start_str = seconds_to_timestamp(e["start_sec"])
+                            end_str = seconds_to_timestamp(e["end_sec"])
+                            out.append(f"{start_str} --> {end_str}")
+                            out.append(e["text"])
+                            out.append("")
+                            
+                        if fixed_count > 0:
+                            return "\n".join(out), f"✅ Auto-fixed and proportioned {fixed_count} orphaned lines.", history
+                        else:
+                            return content, "✅ No orphaned lines found.", history
+                    except Exception as e:
+                        import traceback
+                        traceback.print_exc()
                         return content, f"❌ Error: {e}", history
 
                 def txc_srt_calc_blanks(content, history):
@@ -4847,8 +4949,14 @@ def create_ui():
                 )
                 txc_srt_save_btn.click(
                     fn=txc_srt_save_and_reslice,
-                    inputs=[txc_srt_editor, txc_file],
-                    outputs=[txc_srt_status, txc_srt_preview]
+                    inputs=[txc_srt_editor, txc_file, txc_srt_history],
+                    outputs=[txc_srt_editor, txc_srt_status, txc_srt_preview, txc_srt_history]
+                )
+                txc_srt_autofix_btn.click(
+                    fn=txc_srt_autofix_orphans,
+                    inputs=[txc_srt_editor, txc_srt_history],
+                    outputs=[txc_srt_editor, txc_srt_status, txc_srt_history],
+                    queue=False
                 )
                 txc_srt_resolve_btn.click(
                     fn=txc_srt_resolve_overlaps,
