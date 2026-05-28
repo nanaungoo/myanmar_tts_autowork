@@ -18,6 +18,25 @@ VOSK_MODELS = {
     "fr": "vosk-model-small-fr-0.22"
 }
 
+# Whisper models stored alongside Vosk — one folder to copy to Termux
+# Layout: models/whisper/<model-shortname>/  (e.g. models/whisper/whisper-tiny/)
+WHISPER_MODELS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "whisper")
+
+def _resolve_whisper_model_path(model_name: str) -> str:
+    """
+    Resolve the model path in order:
+      1. Project-local  models/whisper/<shortname>/   (Termux-friendly, portable)
+      2. HF hub model name as-is                      (downloads on first use if online)
+    """
+    # Extract short name: "openai/whisper-tiny" → "whisper-tiny"
+    shortname = model_name.split("/")[-1]
+    local_path = os.path.join(WHISPER_MODELS_DIR, shortname)
+    if os.path.isdir(local_path) and os.path.exists(os.path.join(local_path, "config.json")):
+        logger.info(f"📂 Using project-local Whisper model: {local_path}")
+        return local_path
+    logger.info(f"📡 Project-local model not found, using HF hub name: {model_name}")
+    return model_name
+
 class BaseTranscriber(ABC):
     """
     Engine-Agnostic Interface for Transcription.
@@ -157,7 +176,9 @@ class WhisperTranscriber(BaseTranscriber):
         self.model_name = model_name
         
     def transcribe(self, audio_path: str, language: str = "en", gap_threshold: float = 0.8, max_words: int = 15) -> List[dict]:
-        logger.info(f"🎙️ Loading Hugging Face Whisper model '{self.model_name}'...")
+        # Resolve project-local path first (models/whisper/whisper-tiny/) for Termux portability
+        resolved_model = _resolve_whisper_model_path(self.model_name)
+        logger.info(f"🎙️ Loading Whisper model from: {resolved_model}")
         try:
             import torch
             from transformers import pipeline
@@ -166,20 +187,49 @@ class WhisperTranscriber(BaseTranscriber):
             return []
             
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        torch_dtype = torch.float16 if device == "cuda" else torch.float32
+        dtype = torch.float16 if device == "cuda" else torch.float32
         
+        # ── Offline-mode compatibility fix ──
+        # TRANSFORMERS_OFFLINE=1 can block cache lookups in some transformers versions.
+        # Temporarily unset it so pipeline() can read local files, then restore immediately.
+        _saved_tf_offline = os.environ.pop("TRANSFORMERS_OFFLINE", None)
+        _saved_hf_offline = os.environ.pop("HF_HUB_OFFLINE", None)
         try:
+            from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
+            
+            is_local = os.path.isdir(resolved_model)
+            
+            # Explicitly load model and processor to prevent passing offline/cache configs (like local_files_only)
+            # directly as keyword arguments to pipeline() where they contaminate generation_config/generate()
+            model_kwargs = {"dtype": dtype}
+            if is_local:
+                model_kwargs["local_files_only"] = True
+                
+            model = AutoModelForSpeechSeq2Seq.from_pretrained(resolved_model, **model_kwargs)
+            
+            processor_kwargs = {}
+            if is_local:
+                processor_kwargs["local_files_only"] = True
+                
+            processor = AutoProcessor.from_pretrained(resolved_model, **processor_kwargs)
+            
             pipe = pipeline(
                 "automatic-speech-recognition",
-                model=self.model_name,
+                model=model,
+                tokenizer=processor.tokenizer,
+                feature_extractor=processor.feature_extractor,
                 device=device,
-                torch_dtype=torch_dtype,
                 chunk_length_s=30,
-                batch_size=8
+                batch_size=8,
             )
         except Exception as e:
             logger.error(f"❌ Failed to load Whisper pipeline: {e}")
             return []
+        finally:
+            if _saved_tf_offline is not None:
+                os.environ["TRANSFORMERS_OFFLINE"] = _saved_tf_offline
+            if _saved_hf_offline is not None:
+                os.environ["HF_HUB_OFFLINE"] = _saved_hf_offline
             
         logger.info(f"🎙️ Whisper transcribing '{audio_path}' (language={language})...")
         try:

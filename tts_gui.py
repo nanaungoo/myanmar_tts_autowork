@@ -194,7 +194,7 @@ def create_ui():
     import numpy as np
     import pandas as pd
     from tts_orchestrator import segment_text, get_engine, synthesize_segment
-    from tts_utils import write_wav, read_input_file, History, change_speed, mix_audio, parse_srt, convert_to_mp3, shift_pitch, is_online
+    from tts_utils import write_wav, read_input_file, History, change_speed, mix_audio, parse_srt, convert_to_mp3, shift_pitch, is_online, OUTPUT_DIR
     from tts_diagnostic import run_diagnostic
     from tts_translator import auto_translate_srt
 
@@ -231,7 +231,7 @@ def create_ui():
         def __init__(self):
             from tts_db import DatabaseManager
             self.db = DatabaseManager()
-            self.output_dir = "tts_output"
+            self.output_dir = OUTPUT_DIR
             os.makedirs(self.output_dir, exist_ok=True)
             self.history = History()
             self.onnx_engine = None
@@ -4011,6 +4011,23 @@ def create_ui():
             else:
                 audio_path_str = str(audio_file)
 
+            # ── PERSIST SOURCE FILE to Project/input/ ──
+            # Gradio stores uploads in /tmp which is wiped on restart.
+            # Copy the file to our permanent input folder so the DB path remains valid.
+            try:
+                import shutil
+                from tts_utils import INPUT_DIR
+                os.makedirs(INPUT_DIR, exist_ok=True)
+                src_filename = os.path.basename(audio_path_str)
+                persistent_path = os.path.join(INPUT_DIR, src_filename)
+                # Only copy if source is NOT already inside Project/input/
+                if os.path.abspath(audio_path_str) != os.path.abspath(persistent_path):
+                    shutil.copy2(audio_path_str, persistent_path)
+                    logger.info(f"📁 Source file persisted: {persistent_path}")
+                audio_path_str = persistent_path
+            except Exception as _copy_err:
+                logger.warning(f"⚠️ Could not persist source file to input dir: {_copy_err}")
+
             # Reset temporary mappings for a fresh transcription
             self.voice_persona_map = {}
             # self.temp_persona_mapping is NOT reset here because we want to USE what was scanned 
@@ -4405,7 +4422,7 @@ def create_ui():
                         downloader = CobaltDownloader(api_url=api_node)
                         
                         # Determine paths
-                        cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tts_output", "cache")
+                        cache_dir = os.path.join(OUTPUT_DIR, "cache")
                         is_audio = (media_type == "audio")
                         
                         def update_gradio_progress(pct, text):
@@ -4612,8 +4629,8 @@ def create_ui():
                         from pydub import AudioSegment
 
                         # Write temp SRT
-                        os.makedirs("tts_output", exist_ok=True)
-                        tmp_srt = os.path.join("tts_output", f"txc_edit_{int(time.time())}.srt")
+                        os.makedirs(OUTPUT_DIR, exist_ok=True)
+                        tmp_srt = os.path.join(OUTPUT_DIR, f"txc_edit_{int(time.time())}.srt")
                         with open(tmp_srt, "w", encoding="utf-8") as f:
                             f.write(content.strip() + "\n")
 
@@ -4627,7 +4644,7 @@ def create_ui():
 
                         # Prepare output dir for new ref clips
                         clips_dir = os.path.join(
-                            "tts_output",
+                            OUTPUT_DIR,
                             f"prosody_clips_{service.current_project_id}_edit"
                         )
                         os.makedirs(clips_dir, exist_ok=True)
@@ -5409,8 +5426,8 @@ def create_ui():
                             import time
                             from tts_utils import parse_srt
                             
-                            os.makedirs("tts_output", exist_ok=True)
-                            out_srt = os.path.join("tts_output", f"edited_notepad_{int(time.time())}.srt")
+                            os.makedirs(OUTPUT_DIR, exist_ok=True)
+                            out_srt = os.path.join(OUTPUT_DIR, f"edited_notepad_{int(time.time())}.srt")
                             
                             try:
                                 with open(out_srt, "w", encoding="utf-8") as f:
@@ -5498,8 +5515,8 @@ def create_ui():
                             if not content or not content.strip():
                                 return None, "❌ Error: Notepad content is empty. Write or paste SRT subtitles first.", []
                                 
-                            os.makedirs("tts_output", exist_ok=True)
-                            out_srt = os.path.join("tts_output", f"edited_notepad_{int(time.time())}.srt")
+                            os.makedirs(OUTPUT_DIR, exist_ok=True)
+                            out_srt = os.path.join(OUTPUT_DIR, f"edited_notepad_{int(time.time())}.srt")
                             
                             try:
                                 with open(out_srt, "w", encoding="utf-8") as f:
@@ -6024,7 +6041,7 @@ def create_ui():
                         downloader = CobaltDownloader(api_url=api_node)
                         
                         # Determine paths
-                        cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tts_output", "cache")
+                        cache_dir = os.path.join(OUTPUT_DIR, "cache")
                         
                         def update_gradio_progress(pct, text):
                             progress(pct, desc=text)

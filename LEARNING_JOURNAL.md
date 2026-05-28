@@ -4896,3 +4896,276 @@ python3 -c "import ast; ast.parse(open('tts_gui.py').read()); print('✅ Syntax 
 **Terminal Commands:**
 - `python3 test_audio_payload.py` (500 Error ကို reproduce လုပ်ခဲ့သည်)
 - `python3 test_fallback.py` (Audio ဖြုတ်ချသည့် logic ကို စမ်းသပ်ခဲ့သည်)
+
+---
+### 🛠️ Task: Project Folder System Implementation (Fixing Audio Loss on Restart)
+- **User Intent:** System reboot (သို့) restart ပြုလုပ်ပြီးနောက် AI-First Multimodal Render Batch မှ ထွက်လာသော audio files များပျောက်ဆုံးနေခြင်းကို ဖြေရှင်းရန်နှင့်၊ Project folder structure (input/result) ကို system အတွင်း သီးသန့်တည်ဆောက်ပေးရန်။
+- **AI Reasoning:** `tts_output` သည် relative path ဖြစ်နေသောကြောင့် launcher မှ ဖွင့်သောအခါ `/tmp/` သို့မဟုတ် အခြား temp directories များအောက်ရောက်သွားပြီး restart လုပ်လျှင် clear ဖြစ်သွားခြင်းဖြစ်သည်။ သို့ဖြစ်၍ `os.path.abspath(__file__)` ကိုသုံးပြီး root project directory အောက်ရှိ `Project/input` နှင့် `Project/result` (Absolute paths) ကို centralize အဖြစ် `tts_utils.py` နှင့် `tts_gui.py` တွင် ပြောင်းလဲသတ်မှတ်လိုက်ခြင်းဖြစ်သည်။
+- **Implementation Details:**
+  1. `tts_utils.py` တွင် `PROJECT_DIR`, `INPUT_DIR`, `OUTPUT_DIR` absolute paths များကို ကြေငြာခဲ့သည်။
+  2. `tts_utils.py` နှင့် `tts_gui.py` ရှိ hardcoded `tts_output` များကို `OUTPUT_DIR` သို့ အစားထိုးခဲ့သည်။ 
+  3. `os.makedirs` ကိုသုံး၍ လိုအပ်သော directory များကို အလိုအလျောက်ဖန်တီးပေးရန် ဆောင်ရွက်ခဲ့သည်။
+- **Efficiency/Performance Note:** Absolute path သုံးခြင်းဖြင့် file system calls များသည် reliable ပိုဖြစ်လာပြီး runtime working directory အပေါ် မှီခိုနေခြင်းမရှိတော့ပါ။ Data loss issue အား အမြစ်ပြတ်ဖြေရှင်းနိုင်ခဲ့ပါသည်။
+- **Terminal Commands:** No major CLI executed. Updated python codebase via file manipulations.
+
+---
+
+## Task: Source File Persistence Fix (Restart-Proof Audio)
+**Date:** 2026-05-29
+
+### User Intent
+Computer restart ပြုလုပ်ပြီးနောက် 🚀 RUN AI-FIRST MULTIMODAL RENDER BATCH နှိပ်သောအခါ "audio file is missing" error ပေါ်နေသောကြောင့်၊ Project folder structure (input/result) ကို အသုံးပြု၍ source audio ကို persistent storage သို့ copy ပြုလုပ်ရန် တောင်းဆိုခဲ့သည်။
+
+### AI Reasoning (Why)
+**Root Cause စစ်ဆေးတွေ့ရှိချက်:**
+Gradio framework သည် user upload လုပ်သော file များကို `/tmp/gradio/...` (temporary directory) တွင် သိမ်းဆည်းသည်။ ထို temp path ကို `source_file` အဖြစ် SQLite database ထဲသို့ save ပြုလုပ်သည်။ Linux/Ubuntu တွင် `/tmp` directory ကို computer restart ပြုလုပ်သောအခါ wipe ပြုလုပ်သောကြောင့် stored path သည် invalidate ဖြစ်သွားကာ "file not found" error ဖြစ်ပေါ်သည်။
+
+**Fix Strategy:**
+`run_transcription()` function ထဲတွင် Gradio temp path ကို resolve ပြုလုပ်ပြီးနောက်ချက်ချင်း၊ file ကို `Project/input/` permanent directory သို့ `shutil.copy2()` ဖြင့် copy ပြုလုပ်သည်။ ထို persistent path ကို DB ထဲသို့ save ပြုလုပ်သောကြောင့် computer restart ပြီးသောအခါလည်း path valid ဆက်ဖြစ်နေသည်။
+
+### Debug Log
+- `Project/input/` နှင့် `Project/result/` directories သည် `tts_utils.py` ၏ module-level code ဖြင့် already ဖန်တီးထားသည် (previous conversation fix)
+- `OUTPUT_DIR = Project/result/` → AI-First segments ကို `Project/result/ai_first_{pid}/segments/` ထဲသို့ save သည် → ၎င်းသည် persistent ဖြစ်ပြီးသား
+- Problem: **source audio upload** အဆင့်တွင် `/tmp` path သုံးနေခြင်းသာဖြစ်သည်
+
+### Implementation Details
+**File Changed:** `tts_gui.py` → `run_transcription()` function (~line 4006)
+
+**Added Code Block:**
+```python
+# ── PERSIST SOURCE FILE to Project/input/ ──
+try:
+    import shutil
+    from tts_utils import INPUT_DIR
+    os.makedirs(INPUT_DIR, exist_ok=True)
+    src_filename = os.path.basename(audio_path_str)
+    persistent_path = os.path.join(INPUT_DIR, src_filename)
+    if os.path.abspath(audio_path_str) != os.path.abspath(persistent_path):
+        shutil.copy2(audio_path_str, persistent_path)
+    audio_path_str = persistent_path
+except Exception as _copy_err:
+    logger.warning(f"⚠️ Could not persist source file: {_copy_err}")
+```
+
+**Why `shutil.copy2`:** metadata (timestamps) ကိုပါ preserve ပြုလုပ်သောကြောင့် original file time ကို ထိန်းသိမ်းနိုင်သည်။
+**Why idempotent check:** File ကို already input dir ထဲရောက်နေပါက unnecessary copy ကိုရှောင်သည်။
+
+### Efficiency/Performance Note
+Copy operation ကို transcription start မတိုင်မီ early-stage တွင် ပြုလုပ်သောကြောင့် user experience impact မရှိပါ (transcription itself သည် longer operation ဖြစ်သည်)။ File copy ကို try/except ဖြင့် wrap ပြုလုပ်ထားသောကြောင့် copy fail ဖြစ်သော်လည်း transcription ကို ဆက်လက်ဆောင်ရွက်နိုင်သည် (graceful degradation)။
+
+### Terminal Commands
+No CLI required. Python code edit only.
+
+
+---
+
+## Task: Whisper Offline Cache Fix
+**Date:** 2026-05-29
+
+### User Intent
+Transcription (Whisper engine) သုံးသောအခါ "We couldn't connect to 'https://huggingface.co'" error ဖြစ်ပေါ်နေသည်။ App ကို offline mode (`TRANSFORMERS_OFFLINE=1`) ဖြင့် run နေသည့်အတွက် Whisper model ကို load မရဘဲ transcription fail ဖြစ်နေသည်။
+
+### AI Reasoning (Why)
+**Root Cause (2 ပြဿနာ):**
+1. `openai/whisper-tiny` model ကို HF cache ထဲ download မပြုလုပ်ရသေး (cache empty ဖြစ်နေ)
+2. `tts_gui.py` ၏ module-level တွင် `TRANSFORMERS_OFFLINE=1` set ထားသောကြောင့် `pipeline()` function သည် local cache ကိုပင် access လုပ်ရာတွင် interference ဖြစ်ပေါ်နိုင်သည်
+3. transformers v5 တွင် `torch_dtype` parameter deprecated ဖြစ်ပြီး `dtype` ဟုပြောင်းရသည်
+
+**Fix Strategy:**
+- **Step 1 (One-time):** Internet ရှိစဉ် `venv/bin/python3` ဖြင့် model download ပြုလုပ်သည် → `~/.cache/huggingface/hub/models--openai--whisper-tiny/` ထဲ cache ဖြစ်သိမ်းဆည်းသည်
+- **Step 2 (Code fix):** `WhisperTranscriber.transcribe()` ထဲတွင် pipeline() load မတိုင်မီ offline env vars ကို temporarily unset ပြုလုပ်ပြီး `finally:` block တွင် restore ပြုလုပ်သည်
+- **`local_files_only=True`:** Cache ရှိပြီးနောက် internet မသွားပဲ cache မှသာ load ဖြစ်ကြောင်း ensure ပြုလုပ်သည်
+- **`dtype` fix:** v5 API ပြောင်းလဲမှုနှင့် compatible ဖြစ်ရန်
+
+### Debug Log
+```
+# Before fix:
+❌ Failed to load Whisper pipeline: We couldn't connect to 'https://huggingface.co'
+
+# After fix:
+✅ Whisper pipeline loaded from cache successfully!
+Loading weights: 100%|██████| 167/167 [00:00<00:00, 5483.69it/s]
+```
+
+### Implementation Details
+**Files Changed:** `tts_transcriber.py` (WhisperTranscriber class)
+
+**Key pattern:**
+```python
+_saved_tf = os.environ.pop("TRANSFORMERS_OFFLINE", None)
+_saved_hf = os.environ.pop("HF_HUB_OFFLINE", None)
+try:
+    pipe = pipeline(..., local_files_only=True)
+except Exception as e:
+    logger.error(f"❌ Failed to load Whisper pipeline: {e}")
+    return []
+finally:
+    if _saved_tf: os.environ["TRANSFORMERS_OFFLINE"] = _saved_tf
+    if _saved_hf: os.environ["HF_HUB_OFFLINE"] = _saved_hf
+```
+
+### Efficiency/Performance Note
+Model (~151MB) ကို HF hub cache ထဲ persistent သိမ်းဆည်းထားသောကြောင့် restart ဖြစ်သော်လည်း re-download မလိုတော့ပါ။ `local_files_only=True` သည် accidental network call ကို prevent ပြုလုပ်သောကြောင့် offline environments တွင် more reliable ဖြစ်သည်။
+
+### Terminal Commands
+```bash
+# One-time download (while internet available)
+venv/bin/python3 -c "from transformers import pipeline; import torch; pipeline('automatic-speech-recognition', model='openai/whisper-tiny', device='cpu', dtype=torch.float32)"
+```
+
+
+---
+
+## Task: Whisper Model — Termux Portable Storage
+**Date:** 2026-05-29
+
+### User Intent
+HF cache (`~/.cache/huggingface/`) ထဲတွင် Whisper model သိမ်းဆည်းထားသည်မှာ Termux/Android သို့ copy မပို့နိုင်သောကြောင့်၊ Vosk model ရှိနေသည့် `models/` folder ထဲတွင် Whisper model ကိုပါ သိမ်းဆည်းရန် တောင်းဆိုသည်။ Project folder တစ်ခုကို copy ပြုလုပ်ရုံနှင့် phone တွင် အသုံးပြုနိုင်ရန် ဖြစ်သည်။
+
+### AI Reasoning (Why)
+HF cache သည် symlinks/content-addressed blobs format ဖြင့် သိမ်းဆည်းသောကြောင့် human-readable မဟုတ်ဘဲ portable မဟုတ်ပါ။ Vosk model ကဲ့သို့ flat directory format ဖြင့် `models/whisper/whisper-tiny/` ထဲတွင် သိမ်းဆည်းလျှင် project ကို zip/copy ပြုလုပ်၍ Termux တွင် တိုက်ရိုက်အသုံးပြုနိုင်သည်။
+
+**Strategy:**
+1. `save_pretrained()` ဖြင့် model ကို clean flat files အဖြစ် export ပြုလုပ်သည်
+2. `_resolve_whisper_model_path()` helper ထည့်သွင်းပြီး local path ကို priority ပေး၍ HF hub name ကို fallback အဖြစ်သာ သုံးသည်
+
+### Implementation Details
+**Folder Structure:**
+```
+models/
+├── vosk/
+│   └── vosk-model-small-en-us-0.15/    ← Vosk (existing)
+└── whisper/
+    └── whisper-tiny/                    ← Whisper (new)
+        ├── config.json
+        ├── generation_config.json
+        ├── model.safetensors  (144 MB)
+        ├── processor_config.json
+        ├── tokenizer.json
+        └── tokenizer_config.json
+```
+
+**Path Resolution Logic (`tts_transcriber.py`):**
+```python
+WHISPER_MODELS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "whisper")
+
+def _resolve_whisper_model_path(model_name: str) -> str:
+    shortname = model_name.split("/")[-1]  # "openai/whisper-tiny" → "whisper-tiny"
+    local_path = os.path.join(WHISPER_MODELS_DIR, shortname)
+    if os.path.isdir(local_path) and os.path.exists(os.path.join(local_path, "config.json")):
+        return local_path   # ← Project-local (Termux mode)
+    return model_name       # ← HF hub fallback (dev/online mode)
+```
+
+**Note:** `models/` is already in `.gitignore` (correct — 144MB is too large for git).
+
+### Efficiency/Performance Note
+`local_files_only=True` + project-local path combination → completely network-free load. Termux တွင် internet မလိုဘဲ transcription ပြုလုပ်နိုင်မည်ဖြစ်သည်။
+
+### Terminal Commands
+```bash
+# One-time export from HF cache to project models folder
+venv/bin/python3 -c "
+from transformers import WhisperProcessor, WhisperForConditionalGeneration
+model = WhisperForConditionalGeneration.from_pretrained('openai/whisper-tiny', local_files_only=True)
+model.save_pretrained('models/whisper/whisper-tiny')
+processor = WhisperProcessor.from_pretrained('openai/whisper-tiny', local_files_only=True)
+processor.save_pretrained('models/whisper/whisper-tiny')
+"
+```
+
+
+---
+
+## Task: UV Python Migration (Desktop → Termux Portable)
+**Date:** 2026-05-29
+
+### User Intent
+`uv` Python ကို system တွင် install ပြုလုပ်ပြီးဖြစ်သောကြောင့် existing `venv/` ကို `uv`-managed `.venv/` သို့ migrate ပြုလုပ်ပြီး Termux နှင့်လည်း compatible ဖြစ်စေလိုသည်။
+
+### AI Reasoning (Why)
+**uv ၏ အားသာချက်များ:**
+- `pip` ထက် 10-100× မြန်သော install (Rust-written resolver)
+- `uv.lock` lockfile ဖြင့် exact package versions ကို desktop နှင့် Termux နှစ်ဖက်စလုံးတွင် reproduce ပြုလုပ်နိုင်သည်
+- `uv run` ဖြင့် `source activate` မလိုဘဲ run နိုင်သည်
+- `.python-version` file ဖြင့် Python version ကို pin ပြုလုပ်နိုင်သည်
+
+**Termux Challenge:** `torch` (~2GB GPU build) သည် ARM/Android တွင် run မရနိုင်သောကြောင့် `requirements-termux.txt` ကို split ပြုလုပ်ပြီး Termux တွင် `pkg install python-torch` ကိုသာ သုံးသည်။
+
+### Implementation Details
+**Files Created/Modified:**
+- `pyproject.toml` — uv project manifest
+- `.python-version` — Python 3.12 pin
+- `requirements-termux.txt` — torch မပါ Termux-safe dependencies
+- `start` — uv-aware launcher (`.venv` > `venv/` > bootstrap fallback)
+
+**Migration Process:**
+```bash
+uv venv --python 3.12              # Create .venv
+venv/bin/python3 -m pip freeze > /tmp/packages.txt
+grep -v "my_rust_audio_engine" /tmp/packages.txt > /tmp/clean.txt
+uv pip install -r /tmp/clean.txt   # Migrate all 124 packages
+uv lock                            # Generate uv.lock (518KB)
+uv pip install maturin
+cd rust_audio_engine && ../.venv/bin/python3 -m maturin develop --release
+```
+
+**Result:** 128 packages resolved, uv.lock generated, Rust engine rebuilt in `.venv`
+
+### Termux Setup (Phone)
+```bash
+pkg install uv python-torch
+uv venv --python 3.12
+uv pip install -r requirements-termux.txt
+# Copy models/ folder for offline Vosk + Whisper
+```
+
+### Efficiency/Performance Note
+`uv pip install` သည် existing package cache ကို reuse ပြုလုပ်သောကြောင့် torch (~2GB) ကို fresh download မပြုလုပ်ဘဲ local wheel cache မှ install ပြုလုပ်သည်။ Future install များတွင် seconds တွင် complete ဖြစ်မည်ဖြစ်သည်။
+
+### Terminal Commands
+```bash
+# Day-to-day Desktop
+./start                          # Auto-detects uv/.venv
+uv run python tts_gui.py        # Without activating
+source .venv/bin/activate       # Traditional activate
+
+# Termux
+uv pip install -r requirements-termux.txt
+```
+
+---
+
+## ၄၂။ Maturin Build Error နှင့် Directory Tracking bug ကို ဖြေရှင်းခြင်း (Fixing Maturin Build & Directory Traps in ./start)
+**အချိန်:** 2026-05-29 05:52  
+**Git Commit:** (Working)
+
+**Task Name:** ./start launcher error ဖြေရှင်းခြင်း (Maturin path နှင့် Subshell isolation)
+
+**User Intent:** `./start` command ကို run တဲ့အခါ Rust audio engine ကို virtual environment (venv) ထဲက `maturin` ကို သုံးပြီး တည်ဆောက်စေချင်တာ ဖြစ်ပါတယ်။ အရင်က globally maturin မရှိရင် command not found error တက်ပြီး compile မလုပ်နိုင်တဲ့အပြင်၊ directory tracking လွဲမှားပြီး browser/gui launch မဖြစ်တဲ့ bug ကို ပြင်ဆင်ရန် ဖြစ်ပါတယ်။
+
+**AI Reasoning (the "Why"):**
+၁။ Bash script တွေမှာ `cd` command ကို conditional execution (`&&`) နဲ့ တွဲသုံးတဲ့အခါ ကြားထဲက command တစ်ခုခု (ဥပမာ global `maturin`) fail ဖြစ်သွားရင် နောက်က `cd "$PROJECT_DIR"` ကို မလုပ်ဆောင်တော့ပါဘူး။ အဲဒီအခါ script တစ်ခုလုံးက directory tracking လွဲသွားပြီး launch commands တွေ မှားယွင်းသွားပါတယ်။
+၂။ ဒါကြောင့် Rust build block တစ်ခုလုံးကို Subshell `(cd "$RUST_ENGINE" && ...)` ထဲမှာ run ဖို့ လိုအပ်ပါတယ်။ Subshell ထဲမှာ directory change တာဟာ main shell ရဲ့ working directory ကို မထိခိုက်စေတဲ့အတွက် ဘယ်လိုအမှားပဲတက်တက် script directory သည် အမြဲတမ်း project root မှာပဲ ကျန်ရှိနေမှာ ဖြစ်ပါတယ်။
+၃။ Virtual environment (.venv/venv) ထဲမှာ သွင်းထားတဲ့ local `maturin` package binary ကို တိုက်ရိုက်လမ်းညွှန်ခေါ်ယူခြင်းဖြင့် system-wide installation မလိုအပ်ဘဲ offline build ကို အောင်မြင်စေပါတယ်။
+
+**Debug Log:**
+```
+./start: line 61: maturin: command not found
+./start: line 67: /home/nanaungoo/project/myanmar_tts_autowork/rust_audio_engine/.venv/bin/python3: No such file or directory
+```
+
+**Implementation Details:**
+- `./start` script ရှိ Rust audio engine build logic ကို subshell compilation block အဖြစ် ပြောင်းလဲခဲ့သည်။
+- Subshell အတွင်း `../.venv/bin/maturin` သို့မဟုတ် `../venv/bin/maturin` ရှိမရှိကို အရင်စစ်ဆေးပြီး၊ ၎င်း venv local binaries များကို သုံးပြီး develop build လုပ်ရန် ရေးသားခဲ့သည်။
+- folder redirection များ ပျက်စီးခြင်းမှ ကာကွယ်ရန် subshell integration ကို သုံးထားသဖြင့် compile step error တက်လျှင်လည်း launcher သည် baseline directory မှနေ၍ `tts_gui.py` ကို စိတ်ချရစွာ startup လုပ်နိုင်မည်ဖြစ်သည်။
+
+**Efficiency/Performance Note:**
+Subshell structure ကို သုံးခြင်းကြောင့် directory tracking errors များကို zero performance overhead ဖြင့် ကာကွယ်ပေးနိုင်ပါတယ်။ venv local compiled paths များကို သုံးထားသဖြင့် system dependencies ရှာဖွေရမည့် အချိန်နှင့် errors များကို လျှော့ချနိုင်ခဲ့သည်။
+
+**Terminal Commands:**
+```bash
+./start
+```
+
+

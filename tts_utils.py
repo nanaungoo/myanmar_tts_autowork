@@ -8,6 +8,12 @@ import numpy as np
 from pathlib import Path
 from datetime import datetime
 
+PROJECT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Project")
+INPUT_DIR = os.path.join(PROJECT_DIR, "input")
+OUTPUT_DIR = os.path.join(PROJECT_DIR, "result")
+os.makedirs(INPUT_DIR, exist_ok=True)
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
 try:
     import my_rust_audio_engine
     RUST_ENGINE_AVAILABLE = True
@@ -318,8 +324,8 @@ def trigger_rust_video_mux(video_path, audio_path, srt_path, burn_subtitles, pre
         elif isinstance(srt_path, dict) and "name" in srt_path:
             real_srt_path = srt_path["name"]
 
-    output_video_path = os.path.join("tts_output", f"final_master_{int(time.time())}.mp4")
-    os.makedirs("tts_output", exist_ok=True)
+    output_video_path = os.path.join(OUTPUT_DIR, f"final_master_{int(time.time())}.mp4")
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
     
     # Callback closure for Rust to update Gradio UI progress bar
     def progress_callback(ratio):
@@ -401,8 +407,8 @@ def process_srt_with_rust(input_file, shift_seconds=0.0, speed_scale=1.0):
     if not input_file or not os.path.exists(input_file):
         return None, "❌ Error: Input SRT file does not exist."
         
-    output_srt = os.path.join("tts_output", f"processed_{int(time.time())}.srt")
-    os.makedirs("tts_output", exist_ok=True)
+    output_srt = os.path.join(OUTPUT_DIR, f"processed_{int(time.time())}.srt")
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
     
     shift_ms = int(shift_seconds * 1000)
     
@@ -445,8 +451,8 @@ def process_audio_with_rust(input_file, gain_db=0.0, fade_in_sec=0.0, fade_out_s
     if not input_file or not os.path.exists(input_file):
         return None, "❌ Error: Input Audio file does not exist."
         
-    output_audio = os.path.join("tts_output", f"processed_{int(time.time())}.wav")
-    os.makedirs("tts_output", exist_ok=True)
+    output_audio = os.path.join(OUTPUT_DIR, f"processed_{int(time.time())}.wav")
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
     
     if RUST_ENGINE_AVAILABLE:
         try:
