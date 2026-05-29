@@ -1,6 +1,9 @@
 # 📋 Project Roadmap: Myanmar TTS
 
 ## ✅ Completed
+- [x] **Vosk STT Model UI Selector:** Implemented a reactive Vosk Model Selection dropdown in `tts_gui.py` and upgraded the backend `VoskTranscriber` to dynamically accept and load specific models. Wire up reactive updates so changing the language dropdown updates the available small/large Vosk model choices automatically, with visibility seamlessly toggled based on the active STT Engine.
+- [x] **Whisper STT Model UI Selector:** Added a reactive Whisper Model Selection dropdown to the Transcriber tab in `tts_gui.py`. The selector automatically shows only when `whisper` is selected as the STT engine and supports Tiny, Base, Small, and Medium models. Updated the backend `run_transcription` handler to route the chosen model dynamically to the transcriber pipeline.
+- [x] **Whisper STT Loop Hallucination Sanitizer:** Developed an O-N word-phrase loop repetition detection and sanitization algorithm. Integrated it directly into the `_format_sentence` pipeline of both `VoskTranscriber` and `WhisperTranscriber` to prevent future looping duplicates. Created and executed a SQLite database scanner script `scratch/cleanup_db_transcriptions.py` that successfully sanitized **185 row contexts** of repeating tokens ("oh oh oh...", "my, my, my...", "yeah, yeah...") across all 5 project contexts in the database.
 - [x] **SRT Toggleable Diff Viewer:** Implemented an inline, color-coded HTML Diff viewer in the SRT Fine-Tuning Editor using `difflib`. Allows users to visually compare their edits against the original loaded transcription with a quick toggle button.
 - [x] **SRT Undo Stack:** Added a full-history undo function (max 50 states) with a "↩️ Undo" button inside the SRT Fine-Tuning Editor, capturing manual edits via \`.blur()\` and auto-assistant tool changes to prevent accidental data loss.
 - **Phase 1: Analysis & Infrastructure**

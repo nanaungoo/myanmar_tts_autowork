@@ -11,6 +11,56 @@ from typing import List, Optional, Tuple
 
 from tts_logger import logger
 
+def sanitize_repetitive_text(text: str) -> str:
+    """
+    Sanitizes excessive repeating loops of words or phrases, which commonly occur 
+    during silent or noisy gaps in Whisper/STT transcribers.
+    """
+    if not text:
+        return ""
+    words = text.split()
+    if len(words) <= 2:
+        return text
+        
+    cleaned_words = []
+    i = 0
+    while i < len(words):
+        def norm(w):
+            return w.lower().strip(",.?!()\"'-")
+            
+        current_norm = norm(words[i])
+        
+        # Check single-word consecutive repetition
+        repeat_count = 1
+        j = i + 1
+        while j < len(words) and norm(words[j]) == current_norm:
+            repeat_count += 1
+            j += 1
+            
+        if repeat_count > 2:
+            cleaned_words.append(words[i])
+            cleaned_words.append(words[i+1])
+            i = j
+        else:
+            # Check two-word phrase consecutive repetition
+            if i + 3 < len(words):
+                phrase1 = (norm(words[i]), norm(words[i+1]))
+                phrase2 = (norm(words[i+2]), norm(words[i+3]))
+                if phrase1 == phrase2:
+                    phrase_repeats = 1
+                    k = i + 2
+                    while k + 1 < len(words) and (norm(words[k]), norm(words[k+1])) == phrase1:
+                        phrase_repeats += 1
+                        k += 2
+                    if phrase_repeats > 2:
+                        cleaned_words.extend(words[i:i+4])
+                        i = k
+                        continue
+            cleaned_words.append(words[i])
+            i += 1
+            
+    return " ".join(cleaned_words)
+
 # Model Registry - Ready for multi-language scaling
 VOSK_MODELS = {
     "en": "vosk-model-small-en-us-0.15",
@@ -47,8 +97,9 @@ class BaseTranscriber(ABC):
         pass
 
 class VoskTranscriber(BaseTranscriber):
-    def __init__(self, models_dir: str = "models/vosk"):
+    def __init__(self, models_dir: str = "models/vosk", model_name: Optional[str] = None):
         self.models_dir = models_dir
+        self.selected_model_name = model_name
         os.makedirs(models_dir, exist_ok=True)
         try:
             import vosk
@@ -58,7 +109,7 @@ class VoskTranscriber(BaseTranscriber):
             self.vosk = None
 
     def download_model(self, lang: str = "en") -> Optional[str]:
-        model_name = VOSK_MODELS.get(lang, VOSK_MODELS["en"])
+        model_name = self.selected_model_name or VOSK_MODELS.get(lang, VOSK_MODELS["en"])
         model_path = os.path.join(self.models_dir, model_name)
         if os.path.exists(model_path):
             return model_path
@@ -164,11 +215,12 @@ class VoskTranscriber(BaseTranscriber):
         return sentences
 
     def _format_sentence(self, words: List[dict]) -> dict:
+        raw_text = " ".join([w['word'] for w in words])
         return {
             "start_sec": words[0]['start'],
             "end_sec": words[-1]['end'],
             "duration_sec": round(words[-1]['end'] - words[0]['start'], 2),
-            "text": " ".join([w['word'] for w in words])
+            "text": sanitize_repetitive_text(raw_text)
         }
 
 class WhisperTranscriber(BaseTranscriber):
@@ -298,11 +350,12 @@ class WhisperTranscriber(BaseTranscriber):
         return sentences
 
     def _format_sentence(self, words: List[dict]) -> dict:
+        raw_text = " ".join([w['word'] for w in words])
         return {
             "start_sec": words[0]['start'],
             "end_sec": words[-1]['end'],
             "duration_sec": round(words[-1]['end'] - words[0]['start'], 2),
-            "text": " ".join([w['word'] for w in words])
+            "text": sanitize_repetitive_text(raw_text)
         }
 
 # Factory for future extensibility
@@ -310,7 +363,7 @@ class TranscriberFactory:
     @staticmethod
     def get_transcriber(engine: str = "vosk", model_name: Optional[str] = None) -> BaseTranscriber:
         if engine == "vosk":
-            return VoskTranscriber()
+            return VoskTranscriber(model_name=model_name)
         elif engine == "whisper":
             return WhisperTranscriber(model_name=model_name or "openai/whisper-tiny")
         else:

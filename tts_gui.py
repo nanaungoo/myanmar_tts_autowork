@@ -3998,7 +3998,10 @@ def create_ui():
             if res and 0 in res: return res[0]
             return text
 
-        async def run_transcription(self, audio_file, lang, engine, gap_threshold=0.8, max_words=15):
+        async def run_transcription(
+            self, audio_file, lang, engine, gap_threshold=0.8, max_words=15, 
+            whisper_model=None, vosk_model=None
+        ):
             if not audio_file:
                 yield gr.update(visible=False), "❌ Please upload an audio or video file first.", None
                 return
@@ -4042,9 +4045,11 @@ def create_ui():
             srt_path = os.path.join(self.output_dir, f"{base}_{ts}.srt")
             clips_dir = os.path.join(self.output_dir, f"prosody_clips_{ts}")
             
+            selected_model = whisper_model if engine == "whisper" else vosk_model
             status, segments = process_transcription_to_srt(
                 audio_path_str, srt_path, engine=engine, lang=lang,
-                gap_threshold=float(gap_threshold), max_words=int(max_words)
+                gap_threshold=float(gap_threshold), max_words=int(max_words),
+                model_name=selected_model
             )
             if not status:
                 yield gr.update(visible=False), "❌ Transcription failed. Check logs for details.", None
@@ -4400,6 +4405,69 @@ def create_ui():
                                 value="en"
                             )
                             txc_engine = gr.Radio(["vosk", "whisper"], value="vosk", label="STT Engine Strategy")
+                            txc_vosk_model = gr.Dropdown(
+                                label="Vosk Model Configuration (မော်ဒယ်ဗားရှင်း)",
+                                choices=[
+                                    ("Small (~40MB - Fast/Mobile)", "vosk-model-small-en-us-0.15"),
+                                    ("Large (~1.8GB - Accurate/Desktop)", "vosk-model-en-us-0.22")
+                                ],
+                                value="vosk-model-small-en-us-0.15",
+                                visible=True,
+                                info="Select larger model for higher accuracy (requires more RAM)."
+                            )
+                            txc_whisper_model = gr.Dropdown(
+                                label="Whisper Model Configuration (မော်ဒယ်ဗားရှင်း)",
+                                choices=[
+                                    ("Tiny (~150MB)", "openai/whisper-tiny"),
+                                    ("Base (~290MB)", "openai/whisper-base"),
+                                    ("Small (~960MB)", "openai/whisper-small"),
+                                    ("Medium (~3.0GB)", "openai/whisper-medium")
+                                ],
+                                value="openai/whisper-tiny",
+                                visible=False,
+                                info="Select larger models for higher accuracy (requires more RAM)."
+                            )
+                            
+                            def update_engine_ui(engine):
+                                return gr.update(visible=(engine == "vosk")), gr.update(visible=(engine == "whisper"))
+                                
+                            txc_engine.change(
+                                fn=update_engine_ui,
+                                inputs=[txc_engine],
+                                outputs=[txc_vosk_model, txc_whisper_model],
+                                queue=False
+                            )
+
+                            def update_vosk_choices(lang):
+                                if lang == "en":
+                                    choices = [
+                                        ("Small (~40MB - Fast/Mobile)", "vosk-model-small-en-us-0.15"),
+                                        ("Large (~1.8GB - Accurate/Desktop)", "vosk-model-en-us-0.22")
+                                    ]
+                                    value = "vosk-model-small-en-us-0.15"
+                                elif lang == "cn":
+                                    choices = [
+                                        ("Small (~42MB)", "vosk-model-small-cn-0.22"),
+                                        ("Large (~1.3GB)", "vosk-model-cn-0.22")
+                                    ]
+                                    value = "vosk-model-small-cn-0.22"
+                                elif lang == "fr":
+                                    choices = [
+                                        ("Small (~39MB)", "vosk-model-small-fr-0.22"),
+                                        ("Large (~1.4GB)", "vosk-model-fr-0.22")
+                                    ]
+                                    value = "vosk-model-small-fr-0.22"
+                                else:
+                                    choices = []
+                                    value = None
+                                return gr.update(choices=choices, value=value)
+
+                            txc_lang.change(
+                                fn=update_vosk_choices,
+                                inputs=[txc_lang],
+                                outputs=[txc_vosk_model],
+                                queue=False
+                            )
                             
                             with gr.Accordion("⚙️ Advanced Segmentation Settings", open=False):
                                 txc_gap_threshold = gr.Slider(
@@ -7005,7 +7073,7 @@ def create_ui():
 
         txc_btn.click(
             service.run_transcription,
-            [txc_file, txc_lang, txc_engine, txc_gap_threshold, txc_max_words],
+            [txc_file, txc_lang, txc_engine, txc_gap_threshold, txc_max_words, txc_whisper_model, txc_vosk_model],
             [txc_area, txc_status, txc_table]
         ).then(
             global_refresh_all,

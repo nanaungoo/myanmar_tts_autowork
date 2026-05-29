@@ -5168,4 +5168,102 @@ Subshell structure ကို သုံးခြင်းကြောင့် di
 ./start
 ```
 
+---
+
+## ၄၃။ Whisper Loop Hallucination Repetitions ကို ဖြေရှင်းခြင်း (Fixing Whisper Loop Hallucinations in Database & Transcriber)
+**အချိန်:** 2026-05-29 06:15  
+**Git Commit:** (Working)
+
+**Task Name:** Whisper transcription repetitive "oh oh" loops ဖြေရှင်းခြင်း
+
+**User Intent:** Database record များတွင် Whisper model ဖြင့် transcribe လုပ်ထားသော စာသားများ၌ "oh oh", "my, my, my...", "yeah, yeah, yeah..." စသည့် ထပ်ခါတလဲလဲ စာလုံးများ အလွန်များပြားစွာ ပါဝင်နေသည့် loop hallucination ပြဿနာကို ရှင်းလင်းရန်နှင့် နောင်တွင် မဖြစ်ပွားစေရန် transcriber flow တွင် auto-sanitize ပြုလုပ်ပေးရန် ဖြစ်သည်။
+
+**AI Reasoning (the "Why"):**
+၁။ Whisper/STT မော်ဒယ်များသည် အသံတိတ်ချိန် သို့မဟုတ် နောက်ခံဆူညံသံ (noise/silence) များတွင် looping hallucination ဖြစ်တတ်ပြီး "oh", "my", "yeah" စသည့် စာလုံးများကို ရာနှင့်ချီ၍ ထပ်ခါတလဲလဲ ထုတ်ပေးတတ်သည်။
+၂။ အဆိုပါ ထပ်ခါတလဲလဲ စကားလုံးများသည် database ၏ size ကို ကြီးမားစေရုံသာမက AI dubbing pipeline တွင် အသံပြန်လည်စုစည်းရာတွင် လုံးဝအသုံးမကျသော translation နှင့် synthesis output ဆိုးဝါးမှုများကို ဖြစ်ပေါ်စေသည်။
+၃။ ထို့ကြောင့် existing database records များကို script ဖြင့် clean လုပ်ပေးရန် လိုအပ်သလို၊ transcriber engine format_sentence loop တွင်လည်း single word နှင့် two-word phrase sequential repetitive patterns များကို dynamic algorithm ဖြင့် detection ပြုလုပ်ပြီး max 2 consecutive repeats သို့ cap/truncate လုပ်ပေးရန် လိုအပ်သည်။
+
+**Debug Log:**
+```
+Project ID: 115 | Name: Transcribe_cowBoy_1780010967 | Total base lines: 42
+  -> Found 29 lines with severe token repetitions!
+  -> Total repeated tokens: oh=113, my=107, yeah=222
+     Line 2: my, my, my, my, my, my, my, my... (oh=0, my=16, yeah=0)
+```
+
+**Implementation Details:**
+- Python cleanup script `scratch/cleanup_db_transcriptions.py` ကို တည်ဆောက်ပြီး SQLite DB (`~/.myanmar_tts.db`) ကို scan ဖတ်ကာ project lines contexts ၅ ခုလုံး (base, translation, ai_first, standard, dubbing) ရှိ repetitive tokens များကို automatically sanitize လုပ်ပြီး DB update/commit လုပ်ခဲ့သည်။ စုစုပေါင်း project lines row contexts 185 ခုကို successfully clean ပြုလုပ်ပေးနိုင်ခဲ့သည်။
+- `tts_transcriber.py` တွင် `sanitize_repetitive_text` utility algorithm ကို ထည့်သွင်းပြီး single matching words (ဥပမာ "oh oh oh...") နှင့် two-word phrases (ဥပမာ "oh no oh no oh no...") consecutive repetitions များကို truncate လုပ်၍ max 2 items သာ ခွင့်ပြုစေရန် implemented လုပ်ခဲ့ပြီး `VoskTranscriber` နှင့် `WhisperTranscriber` ၏ `_format_sentence` flow တွင် apply ပြုလုပ်ခဲ့သည်။
+
+**Efficiency/Performance Note:**
+Sanitization algorithm သည် text complexity နည်းပါးပြီး string manipulation သက်သက်သာ သုံးထားသဖြင့် O(N) linear time Complexity ဖြင့် ပြီးမြောက်ပြီး transcription overall speed အပေါ် သက်ရောက်မှု လုံးဝမရှိပါ။ Database update query သည် index ကို သုံးထားသဖြင့် millisecond အတွင်း update complete ဖြစ်သည်။
+
+**Terminal Commands:**
+```bash
+python3 scratch/cleanup_db_transcriptions.py
+python3 -m py_compile tts_transcriber.py
+```
+
+---
+
+## ၄၄။ Whisper Model Dropdown Component နှင့် Dynamic Visibility ကို GUI တွင် ထည့်သွင်းခြင်း (Adding Whisper Model Selector to Gradio UI)
+**အချိန်:** 2026-05-29 06:48  
+**Git Commit:** (Working)
+
+**Task Name:** Whisper STT model selection dropdown ကို tts_gui.py တွင် တည်ဆောက်ခြင်း
+
+**User Intent:** GUI တွင် Whisper Engine ဖြင့် Transcribe လုပ်ရာ၌ standard `openai/whisper-tiny` အပြင် ပိုမိုတိကျသော Whisper models (Base/Small/Medium) များကို Web UI layout မှနေ၍ တိုက်ရိုက်ရွေးချယ်အသုံးပြုနိုင်ရန် selector dropdown တစ်ခု ထည့်သွင်းရန် ဖြစ်ပါသည်။
+
+**AI Reasoning (the "Why"):**
+၁။ ယခင်က code flow တွင် engine engine == "whisper" ဖြစ်လျှင် default model string "openai/whisper-tiny" ကိုသာ hardcoded default အဖြစ် pass လုပ်ထားပြီး User အနေဖြင့် GUI မှ ပြောင်းလဲနိုင်စွမ်း မရှိခဲ့ပါ။
+၂။ ထို့ကြောင့် Web UI ရှိ STT Configuration group တွင် Whisper model selector dropdown ကို ထည့်သွင်းရန် လိုအပ်ပြီး၊ engine ရွေးချယ်မှု "whisper" ဖြစ်သည့်အချိန်တွင်သာ ၎င်း dropdown သည် visible ဖြစ်လာပြီး Vosk ရွေးချယ်ချိန်တွင် auto-hide ဖြစ်နေစေရန် Gradio reactive change listener ဖြင့် ချိတ်ဆက်ရပါမည်။
+၃။ `run_transcription` logic နှင့် backend invocation parameter များကိုလည်း update ပြုလုပ်ပေးရန်လိုအပ်သည်။
+
+**Implementation Details:**
+- `tts_gui.py` တွင် `txc_whisper_model` dropdown component အား configure ပြုလုပ်ခဲ့ပြီး Tiny, Base, Small, Medium models options များကို select လုပ်နိုင်ရန် ထည့်သွင်းခဲ့သည်။
+- `txc_engine.change` event trigger ကို တည်ဆောက်ပြီး `update_whisper_ui` helper callback ဖြင့် engine သည် 'whisper' ဖြစ်ချိန်တွင်သာ dropdown အား မျက်နှာပြင်ပေါ်တွင် auto-show ပြုလုပ်ပေးစေခဲ့သည်။
+- `run_transcription` parameter list နှင့် click handler input components parameter binding များကို update လုပ်ပြီး ရွေးချယ်ထားသော model name အား backend synthesis/transcription pipeline သို့ dynamic pass လုပ်ပေးခဲ့သည်။
+
+**Efficiency/Performance Note:**
+Dropdown ၏ change state visibility trigger သည် browser engine ပေါ်တွင် instant execute ဖြစ်သဖြင့် UI loading flow/render speed ကို နှောင့်နှေးမှု လုံးဝမရှိစေပါ။
+
+**Terminal Commands:**
+```bash
+python3 -m py_compile tts_gui.py
+```
+
+---
+
+## ၄၅။ Vosk Model Dropdown Component နှင့် Dynamic Visibility & Choices ကို GUI တွင် ထည့်သွင်းခြင်း (Adding Vosk Model Selector to Gradio UI)
+**အချိန်:** 2026-05-29 06:50  
+**Git Commit:** (Working)
+
+**Task Name:** Vosk STT model selection dropdown ကို tts_gui.py နှင့် tts_transcriber.py တွင် တည်ဆောက်ခြင်း
+
+**User Intent:** GUI တွင် Vosk Engine ဖြင့် Transcribe လုပ်ရာ၌ standard small model များအပြင် ပိုမိုတိကျသော Vosk large models များကို Web UI layout မှနေ၍ တိုက်ရိုက်ရွေးချယ်အသုံးပြုနိုင်ရန်နှင့် ရွေးချယ်ထားသော language ပေါ်မူတည်၍ model choices များ ပြောင်းလဲပေးနိုင်ရန် selector dropdown တစ်ခု ထည့်သွင်းရန် ဖြစ်ပါသည်။
+
+**AI Reasoning (the "Why"):**
+၁။ ယခင်က code flow တွင် Vosk language conversion ပြုလုပ်လျှင် static VOSK_MODELS registry မှ custom language small models များကိုသာ automatically hardcoded ခေါ်ယူအသုံးပြုနိုင်ပြီး User က accurate large models များကို select လုပ်နိုင်စွမ်း မရှိခဲ့ပါ။
+၂။ ထို့ကြောင့် Web UI layout တွင် Vosk model selection dropdown (`txc_vosk_model`) ကို ထည့်သွင်းရန် လိုအပ်ပြီး၊ engine ရွေးချယ်မှု "vosk" သို့မဟုတ် "whisper" အပေါ်မူတည်၍ visibility ကို reactive ပြောင်းလဲစေရန် listener ဖြင့် ချိတ်ဆက်ရပါမည်။
+၃။ ရွေးချယ်ထားသော source language (en, cn, fr) အပေါ်မူတည်၍ သက်ဆိုင်ရာ Small / Large Vosk models choices များကို dynamic populating လုပ်ပေးရပါမည်။
+၄။ `VoskTranscriber` constructor ကို custom model_name parameter လက်ခံနိုင်ရန် upgrade ပြုလုပ်ပြီး TranscriberFactory နှင့် run_transcription logic ကို conform ဖြစ်အောင် update လုပ်ရန် လိုအပ်ပါသည်။
+
+**Implementation Details:**
+- `tts_transcriber.py` တွင် `VoskTranscriber` ၏ `__init__` နှင့် `download_model` methods အား selected_model_name parameter support လုပ်ရန် ဖြည့်စွက်ရေးသားခဲ့ပြီး `TranscriberFactory` မှတစ်ဆင့် model_name parameter ကို forward pass လုပ်ပေးခဲ့သည်။
+- `tts_gui.py` တွင် `txc_vosk_model` dropdown component အား English, Chinese, French languages များအတွက် Small / Large model options choices များဖြင့် setup လုပ်ခဲ့သည်။
+- `txc_engine.change` reactive listener အား update ပြုလုပ်၍ `vosk` engine ရွေးချယ်ချိန်တွင် `txc_vosk_model` အား show လုပ်ပြီး `txc_whisper_model` အား auto-hide လုပ်စေခဲ့သည်။
+- `txc_lang.change` listener ကို တည်ဆောက်ပြီး ရွေးချယ်ထားသော lang အလိုက် `txc_vosk_model` ၏ choices နှင့် defaults များကို dynamic rendering ဖြစ်စေခဲ့သည်။
+- `run_transcription` signature တွင် `vosk_model` parameter ကို ဖြည့်စွက်ပြီး dynamic model selection အား transcription pipeline သို့ integration လုပ်ခဲ့သည်။
+
+**Efficiency/Performance Note:**
+Vosk large model (~1.8GB) ကို download ဆွဲယူအသုံးပြုချိန်တွင် backend thread download streaming ကို သုံးထားသဖြင့် block မဖြစ်စေဘဲ model ready ဖြစ်သည်နှင့် file cache မှ load လုပ်ပေးသောကြောင့် dynamic inference engine startup speed ကို ကောင်းမွန်စေပါသည်။
+
+**Terminal Commands:**
+```bash
+python3 -m py_compile tts_transcriber.py tts_gui.py
+```
+
+
+
+
 
