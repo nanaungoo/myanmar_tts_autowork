@@ -110,16 +110,6 @@ def create_ui():
         with main_tabs:
             from gui.tabs.transcriber import build_transcriber_tab
             transcriber_comps = build_transcriber_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
-            branch = transcriber_comps['branch']
-            choices = transcriber_comps['choices']
-            context = transcriber_comps['context']
-            f = transcriber_comps['f']
-            interactive = transcriber_comps['interactive']
-            label = transcriber_comps['label']
-            line = transcriber_comps['line']
-            lines = transcriber_comps['lines']
-            m = transcriber_comps['m']
-            queue = transcriber_comps['queue']
             t_del_btn = transcriber_comps['t_del_btn']
             t_load_btn = transcriber_comps['t_load_btn']
             t_proj_list = transcriber_comps['t_proj_list']
@@ -136,14 +126,10 @@ def create_ui():
             txc_table = transcriber_comps['txc_table']
             txc_vosk_model = transcriber_comps['txc_vosk_model']
             txc_whisper_model = transcriber_comps['txc_whisper_model']
-            value = transcriber_comps['value']
-            visible = transcriber_comps['visible']
             from gui.tabs.translator import build_translator_tab
             translator_comps = build_translator_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
             bulk_translate_btn = translator_comps['bulk_translate_btn']
             enable_multimodal_context = translator_comps['enable_multimodal_context']
-            label = translator_comps['label']
-            lines = translator_comps['lines']
             load_trl_btn = translator_comps['load_trl_btn']
             quick_in = translator_comps['quick_in']
             quick_out = translator_comps['quick_out']
@@ -158,19 +144,8 @@ def create_ui():
             trl_proj_list = translator_comps['trl_proj_list']
             trl_prompt = translator_comps['trl_prompt']
             trl_table = translator_comps['trl_table']
-            value = translator_comps['value']
             from gui.tabs.srt_processing import build_srt_processing_tab
             srt_processing_comps = build_srt_processing_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
-            f = srt_processing_comps['f']
-            i = srt_processing_comps['i']
-            interactive = srt_processing_comps['interactive']
-            label = srt_processing_comps['label']
-            line = srt_processing_comps['line']
-            lines = srt_processing_comps['lines']
-            queue = srt_processing_comps['queue']
-            status = srt_processing_comps['status']
-            text = srt_processing_comps['text']
-            value = srt_processing_comps['value']
             from gui.tabs.ai_auto import build_ai_auto_tab
             ai_auto_comps = build_ai_auto_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
             actor_radio = ai_auto_comps['actor_radio']
@@ -202,15 +177,11 @@ def create_ui():
             cast_voice_dropdown = ai_auto_comps['cast_voice_dropdown']
             char_ref_audio = ai_auto_comps['char_ref_audio']
             character_registry_table = ai_auto_comps['character_registry_table']
-            choices = ai_auto_comps['choices']
             close_char_manager_btn = ai_auto_comps['close_char_manager_btn']
             close_proposal_btn = ai_auto_comps['close_proposal_btn']
             conform_auto_btn = ai_auto_comps['conform_auto_btn']
             current_audition_voice = ai_auto_comps['current_audition_voice']
             delete_actor_btn = ai_auto_comps['delete_actor_btn']
-            interactive = ai_auto_comps['interactive']
-            label = ai_auto_comps['label']
-            lines = ai_auto_comps['lines']
             load_aia_btn = ai_auto_comps['load_aia_btn']
             multi_char_group = ai_auto_comps['multi_char_group']
             new_actor_custom = ai_auto_comps['new_actor_custom']
@@ -233,7 +204,6 @@ def create_ui():
             re_render_btn = ai_auto_comps['re_render_btn']
             refresh_aia_btn = ai_auto_comps['refresh_aia_btn']
             register_proposed_btn = ai_auto_comps['register_proposed_btn']
-            render = ai_auto_comps['render']
             reset_prosody_prompt_btn = ai_auto_comps['reset_prosody_prompt_btn']
             review_table = ai_auto_comps['review_table']
             run_ai_first_btn = ai_auto_comps['run_ai_first_btn']
@@ -244,13 +214,9 @@ def create_ui():
             single_char_group = ai_auto_comps['single_char_group']
             sync_ref_btn = ai_auto_comps['sync_ref_btn']
             undo_cast_btn = ai_auto_comps['undo_cast_btn']
-            value = ai_auto_comps['value']
-            visible = ai_auto_comps['visible']
             from gui.tabs.standard_render import build_standard_render_tab
             standard_render_comps = build_standard_render_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
             engine_std = standard_render_comps['engine_std']
-            interactive = standard_render_comps['interactive']
-            label = standard_render_comps['label']
             load_std_btn = standard_render_comps['load_std_btn']
             mode_std = standard_render_comps['mode_std']
             refresh_std_btn = standard_render_comps['refresh_std_btn']
@@ -293,8 +259,6 @@ def create_ui():
             grouper_scene_id = dubbing_studio_comps['grouper_scene_id']
             grouper_start = dubbing_studio_comps['grouper_start']
             grouper_status = dubbing_studio_comps['grouper_status']
-            interactive = dubbing_studio_comps['interactive']
-            label = dubbing_studio_comps['label']
             legacy_assignment_ui = dubbing_studio_comps['legacy_assignment_ui']
             librosa_studio = dubbing_studio_comps['librosa_studio']
             line_sel = dubbing_studio_comps['line_sel']
@@ -311,7 +275,6 @@ def create_ui():
             preview_btn = dubbing_studio_comps['preview_btn']
             proj_file_q = dubbing_studio_comps['proj_file_q']
             proj_out = dubbing_studio_comps['proj_out']
-            queue = dubbing_studio_comps['queue']
             ref_audio_studio = dubbing_studio_comps['ref_audio_studio']
             refresh_proj_btn = dubbing_studio_comps['refresh_proj_btn']
             regenerate_btn = dubbing_studio_comps['regenerate_btn']
@@ -338,9 +301,6 @@ def create_ui():
             export_prompts_txt = video_prompter_comps['export_prompts_txt']
             gen_recap_btn = video_prompter_comps['gen_recap_btn']
             gen_scene_btn = video_prompter_comps['gen_scene_btn']
-            interactive = video_prompter_comps['interactive']
-            label = video_prompter_comps['label']
-            lines = video_prompter_comps['lines']
             prompter_prompt = video_prompter_comps['prompter_prompt']
             prompter_save_btn = video_prompter_comps['prompter_save_btn']
             prompter_srt_table = video_prompter_comps['prompter_srt_table']
@@ -350,14 +310,9 @@ def create_ui():
             recap_lang_sel = video_prompter_comps['recap_lang_sel']
             reset_prompter_prompt_btn = video_prompter_comps['reset_prompter_prompt_btn']
             save_prompter_prompt_btn = video_prompter_comps['save_prompter_prompt_btn']
-            value = video_prompter_comps['value']
             from gui.tabs.video_processing import build_video_processing_tab
             video_processing_comps = build_video_processing_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
-            choices = video_processing_comps['choices']
-            label = video_processing_comps['label']
             render_btn = video_processing_comps['render_btn']
-            status = video_processing_comps['status']
-            value = video_processing_comps['value']
             from gui.tabs.audio_processing import build_audio_processing_tab
             build_audio_processing_tab()
             from gui.tabs.voice_persona import build_voice_persona_tab

@@ -5426,3 +5426,39 @@ Modular import pattern ကို ပြီးပြည့်စုံစွာ �
 ```bash
 python3 -m py_compile tts_gui.py gui/tabs/*.py
 ```
+
+---
+
+## Task Name: TTS GUI ၏ Modularization တွင်ဖြစ်ပေါ်သော ပြဿနာများကို ဖြေရှင်းခြင်း
+**User Intent:** 
+The user's objective was to fix the app crashing upon startup (`AttributeError: 'NoneType' object has no attribute 'Tab'`) after a previous session where `tts_gui.py` was refactored into smaller modules in `gui/tabs/`.
+
+**AI Reasoning (The "Why"):** 
+1. **Module Shadowing Issue:** The error occurred because `gui/tabs/transcriber.py` and other modules executed `gr = ctx.get('gr')`. Since `gr` wasn't actually passed through `ctx`, it overwrote the global `import gradio as gr` import with `None`, causing `gr.Tab` to fail.
+2. **Missing Imports:** `gui/tabs/transcriber.py` was also missing standard imports like `os`, `time`, and `OUTPUT_DIR` which I added.
+3. **Ghost Variable Packing/Unpacking:** The previous AI helper had generated `return` dictionaries in the tab modules returning non-existent variables (like `branch`, `choices`, `context`, etc.), and `tts_gui.py` tried to unpack them, causing `NameError: name 'branch' is not defined`. I used python scripting to safely remove these ghost variables from the return dicts and the unpacking statements in `tts_gui.py`.
+4. **Indentation Fix:** Removed extra indentation in `gui/tabs/prosody_lab.py` which had broken during the `sed`/script cleanup and checked correctness via `python3 -m compileall`.
+
+**Implementation Details:**
+- Edited `gui/tabs/transcriber.py` to fix the `gr` module overshadowing and added missing imports.
+- Removed `gr = ctx.get('gr')` from all `gui/tabs/*.py` modules.
+- Stripped ghost unpacking commands (e.g. `branch = transcriber_comps['branch']`) from `tts_gui.py`.
+- Fixed a 4-space misalignment block in `gui/tabs/prosody_lab.py` to compile correctly.
+
+**Efficiency/Performance note:**
+By removing dummy variables being passed up and down between the UI framework components and the main loop, we've marginally improved instantiation cleanliness and avoided passing undefined states during Gradio startup.
+
+**Terminal Commands:**
+- `./start`
+- `python3 -m compileall gui/tabs/*.py`
+
+---
+## Task Name: ပြဿနာဖြေရှင်းခြင်း (NameError: name 'ONLINE_VOICES' is not defined)
+**User Intent:** Transcription ပြုလုပ်စဉ် ပေါ်ပေါက်လာသော `NameError: name 'ONLINE_VOICES' is not defined` အမှားကို ဖြေရှင်းရန်။
+**AI Reasoning (The "Why"):**
+tts_gui.py ကို modules ခွဲရာတွင် `ONLINE_VOICES` နှင့် အခြားသော variables များကို `gui/service.py` သို့ ထည့်သွင်းပေးရန် ကျန်ရစ်ခဲ့သည်။ ထို့ကြောင့် `gui/service.py` ရှိ `run_transcription` function အလုပ်လုပ်စဉ် ထို variables များကို ရှာမတွေ့ဘဲ အမှားပေါ်လာခြင်း ဖြစ်သည်။
+**Implementation Details:**
+- `ONLINE_VOICES`, `OFFLINE_VOICES`, `HYBRID_VOICES`, `CINEMATIC_VOICES`, `PERSONA_PRESETS` စသည့် voice list variables များကို `gui/service.py` ၏ အပေါ်ဆုံး (import များအောက်) တွင် ထည့်သွင်းပေးခဲ့သည်။
+**Efficiency/Performance note:** Code များသည် လိုအပ်သော variable များကို ချက်ချင်းတွေ့ရှိနိုင်ပြီး ပြဿနာကင်းဝေးစွာ အလုပ်လုပ်နိုင်မည်ဖြစ်သည်။
+**Terminal Commands:**
+- `./start`

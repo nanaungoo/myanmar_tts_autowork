@@ -1,7 +1,6 @@
 import gradio as gr
 
 def build_srt_processing_tab(ctx):
-    gr = ctx.get('gr')
     service = ctx.get('service')
     db_text = ctx.get('db_text')
     db_upd = ctx.get('db_upd')
@@ -612,14 +611,4 @@ def build_srt_processing_tab(ctx):
                 )
 
     return {
-        "f": f,
-        "i": i,
-        "interactive": interactive,
-        "label": label,
-        "line": line,
-        "lines": lines,
-        "queue": queue,
-        "status": status,
-        "text": text,
-        "value": value,
     }

@@ -1,7 +1,6 @@
 import gradio as gr
 
 def build_video_prompter_tab(ctx):
-    gr = ctx.get('gr')
     service = ctx.get('service')
     db_text = ctx.get('db_text')
     db_upd = ctx.get('db_upd')
@@ -60,9 +59,6 @@ def build_video_prompter_tab(ctx):
         "export_prompts_txt": export_prompts_txt,
         "gen_recap_btn": gen_recap_btn,
         "gen_scene_btn": gen_scene_btn,
-        "interactive": interactive,
-        "label": label,
-        "lines": lines,
         "prompter_prompt": prompter_prompt,
         "prompter_save_btn": prompter_save_btn,
         "prompter_srt_table": prompter_srt_table,
@@ -72,5 +68,4 @@ def build_video_prompter_tab(ctx):
         "recap_lang_sel": recap_lang_sel,
         "reset_prompter_prompt_btn": reset_prompter_prompt_btn,
         "save_prompter_prompt_btn": save_prompter_prompt_btn,
-        "value": value,
     }

@@ -13,6 +13,19 @@ from tts_diagnostic import run_diagnostic
 from tts_translator import auto_translate_srt
 from tts_logger import logger
 
+ONLINE_VOICES    = ["Nilar 🌐 (Online Neural)", "Thiha 🌐 (Online Neural)"]
+OFFLINE_VOICES   = ["MMS-TTS 💾 (Offline Auto)"]
+HYBRID_VOICES    = ["Nilar 🌐 (Online Neural)", "Thiha 🌐 (Online Neural)", "MMS-TTS 💾 (Offline Auto)"]
+CINEMATIC_VOICES = ["Aoede 🤖", "Kore 🤖", "Puck 🤖", "Charon 🤖", "Fenrir 🤖"]
+PERSONA_PRESETS  = [
+    "Elderly Grandfather",
+    "Excited Child",
+    "Scared Girl",
+    "Evil Overlord",
+    "Whispering Narrator",
+    "Custom Prompt"
+]
+
 class TTSService:
     def __init__(self):
         from tts_db import DatabaseManager

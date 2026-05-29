@@ -1,7 +1,6 @@
 import gradio as gr
 
 def build_video_processing_tab(ctx):
-    gr = ctx.get('gr')
     service = ctx.get('service')
     db_text = ctx.get('db_text')
     db_upd = ctx.get('db_upd')
@@ -103,9 +102,5 @@ def build_video_processing_tab(ctx):
         )
 
     return {
-        "choices": choices,
-        "label": label,
         "render_btn": render_btn,
-        "status": status,
-        "value": value,
     }

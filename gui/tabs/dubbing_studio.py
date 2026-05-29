@@ -1,7 +1,6 @@
 import gradio as gr
 
 def build_dubbing_studio_tab(ctx):
-    gr = ctx.get('gr')
     service = ctx.get('service')
     db_text = ctx.get('db_text')
     db_upd = ctx.get('db_upd')
@@ -169,8 +168,6 @@ def build_dubbing_studio_tab(ctx):
         "grouper_scene_id": grouper_scene_id,
         "grouper_start": grouper_start,
         "grouper_status": grouper_status,
-        "interactive": interactive,
-        "label": label,
         "legacy_assignment_ui": legacy_assignment_ui,
         "librosa_studio": librosa_studio,
         "line_sel": line_sel,
@@ -187,7 +184,6 @@ def build_dubbing_studio_tab(ctx):
         "preview_btn": preview_btn,
         "proj_file_q": proj_file_q,
         "proj_out": proj_out,
-        "queue": queue,
         "ref_audio_studio": ref_audio_studio,
         "refresh_proj_btn": refresh_proj_btn,
         "regenerate_btn": regenerate_btn,

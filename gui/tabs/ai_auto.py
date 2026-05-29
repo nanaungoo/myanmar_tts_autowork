@@ -1,7 +1,6 @@
 import gradio as gr
 
 def build_ai_auto_tab(ctx):
-    gr = ctx.get('gr')
     service = ctx.get('service')
     db_text = ctx.get('db_text')
     db_upd = ctx.get('db_upd')
@@ -217,15 +216,11 @@ def build_ai_auto_tab(ctx):
         "cast_voice_dropdown": cast_voice_dropdown,
         "char_ref_audio": char_ref_audio,
         "character_registry_table": character_registry_table,
-        "choices": choices,
         "close_char_manager_btn": close_char_manager_btn,
         "close_proposal_btn": close_proposal_btn,
         "conform_auto_btn": conform_auto_btn,
         "current_audition_voice": current_audition_voice,
         "delete_actor_btn": delete_actor_btn,
-        "interactive": interactive,
-        "label": label,
-        "lines": lines,
         "load_aia_btn": load_aia_btn,
         "multi_char_group": multi_char_group,
         "new_actor_custom": new_actor_custom,
@@ -248,7 +243,6 @@ def build_ai_auto_tab(ctx):
         "re_render_btn": re_render_btn,
         "refresh_aia_btn": refresh_aia_btn,
         "register_proposed_btn": register_proposed_btn,
-        "render": render,
         "reset_prosody_prompt_btn": reset_prosody_prompt_btn,
         "review_table": review_table,
         "run_ai_first_btn": run_ai_first_btn,
@@ -259,6 +253,4 @@ def build_ai_auto_tab(ctx):
         "single_char_group": single_char_group,
         "sync_ref_btn": sync_ref_btn,
         "undo_cast_btn": undo_cast_btn,
-        "value": value,
-        "visible": visible,
     }

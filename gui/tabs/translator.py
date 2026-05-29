@@ -1,7 +1,6 @@
 import gradio as gr
 
 def build_translator_tab(ctx):
-    gr = ctx.get('gr')
     service = ctx.get('service')
     db_text = ctx.get('db_text')
     db_upd = ctx.get('db_upd')
@@ -55,8 +54,6 @@ def build_translator_tab(ctx):
     return {
         "bulk_translate_btn": bulk_translate_btn,
         "enable_multimodal_context": enable_multimodal_context,
-        "label": label,
-        "lines": lines,
         "load_trl_btn": load_trl_btn,
         "quick_in": quick_in,
         "quick_out": quick_out,
@@ -71,5 +68,4 @@ def build_translator_tab(ctx):
         "trl_proj_list": trl_proj_list,
         "trl_prompt": trl_prompt,
         "trl_table": trl_table,
-        "value": value,
     }

@@ -1,7 +1,6 @@
 import gradio as gr
 
 def build_standard_render_tab(ctx):
-    gr = ctx.get('gr')
     service = ctx.get('service')
     db_text = ctx.get('db_text')
     db_upd = ctx.get('db_upd')
@@ -49,8 +48,6 @@ def build_standard_render_tab(ctx):
 
     return {
         "engine_std": engine_std,
-        "interactive": interactive,
-        "label": label,
         "load_std_btn": load_std_btn,
         "mode_std": mode_std,
         "refresh_std_btn": refresh_std_btn,

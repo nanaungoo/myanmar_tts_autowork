@@ -1,7 +1,9 @@
 import gradio as gr
+import os
+import time
+from tts_utils import OUTPUT_DIR
 
 def build_transcriber_tab(ctx):
-    gr = ctx.get('gr')
     service = ctx.get('service')
     db_text = ctx.get('db_text')
     db_upd = ctx.get('db_upd')
@@ -719,16 +721,6 @@ def build_transcriber_tab(ctx):
         )
 
     return {
-        "branch": branch,
-        "choices": choices,
-        "context": context,
-        "f": f,
-        "interactive": interactive,
-        "label": label,
-        "line": line,
-        "lines": lines,
-        "m": m,
-        "queue": queue,
         "t_del_btn": t_del_btn,
         "t_load_btn": t_load_btn,
         "t_proj_list": t_proj_list,
@@ -745,6 +737,4 @@ def build_transcriber_tab(ctx):
         "txc_table": txc_table,
         "txc_vosk_model": txc_vosk_model,
         "txc_whisper_model": txc_whisper_model,
-        "value": value,
-        "visible": visible,
     }
