@@ -513,3 +513,47 @@
 - [x] ✅ Completed: Monolith Modularization (Step 3 - Progressive Tab Extraction). Created the `gui/tabs/` package. Extracted the `System Settings` and `Quick TTS` tabs out of the main logic stream into isolated layouts (`gui/tabs/system.py`, `gui/tabs/quick_tts.py`), proving the structural pattern for all future components.
 - [x] ✅ Completed: Monolith Modularization (Step 4 - Complex Tab Extractions). Methodically decoupled 4 complex workflow tabs (`Prosody Lab`, `Multi-Lingual`, `Voice Persona`, `Audio Processing`) representing over 220+ lines of nested component definitions, isolating them into `gui/tabs/`.
 - [x] ✅ Completed: Monolith Modularization (Step 5 - Final Decoupling). Deployed an AST-parsing script to fully automate the decoupling of the remaining 8 massive tabs (e.g., `Transcriber`, `Dubbing Studio`) into `gui/tabs/`. `tts_gui.py` is now a fully modular routing core, effectively eliminating the monolith.
+
+
+---
+## [Session Update: 2026-06-05 04:29:47]
+### ✅ Completed
+- Investigated `k2-fsa` organization and specifically `OmniVoice` for Voice Cloning.
+- Created UI structure for `gui/tabs/voice_cloning.py` to support 3-10 second reference audio voice cloning.
+- Successfully hooked up the new Voice Cloning Tab to the main UI (`tts_gui.py`) with a mockup event listener.
+
+### 🚧 Next Steps
+- Implement the actual Python backend engine (`tts_omnivoice.py`) using the OmniVoice architecture or equivalent local inference.
+- Refactor `tts_mms.py` to use `sherpa-onnx` for massive RAM and execution speed improvements on Android/Termux environments.
+
+### 🧠 Context Memory
+The project aims to integrate `OmniVoice` for true cinematic zero-shot voice cloning. The frontend is ready for experiments, mocking the backend output.
+
+
+---
+## [Session Update: 2026-06-05 04:35:23]
+### ✅ Completed
+- Built `tts_omnivoice.py` to serve as the local inference backend for the `k2-fsa/OmniVoice` model.
+- Connected the `handle_voice_cloning` function in `tts_gui.py` to dynamically load and utilize the new engine.
+
+### 🚧 Next Steps
+- Verify OmniVoice dependency installation (`pip install omnivoice`) on local machines and handle any OS-level requirements (like CUDA or torchaudio configurations).
+- Integrate `tts_omnivoice.py` fully into `tts_orchestrator.py` as an optional tier for zero-shot cloning.
+
+### 🧠 Context Memory
+OmniVoice engine is now cleanly decoupled into its own module (`tts_omnivoice.py`), keeping the UI lightweight. It automatically handles both pure Python API execution and a fallback to CLI execution (`omnivoice-infer`) to ensure maximum robustness.
+
+
+---
+## [Session Update: 2026-06-05 04:58:01]
+### ✅ Completed
+- Installed `sherpa-onnx` and downloaded the pre-converted MMS-TTS Myanmar ONNX models (`model.onnx`, `tokens.txt`).
+- Completely refactored `tts_mms.py` to strip out PyTorch and Transformers, replacing the backend with `sherpa_onnx.OfflineTts`.
+- Verified generation speeds (11.6 seconds of audio generated in ~8 seconds on CPU).
+
+### 🚧 Next Steps
+- Update `setup_termux.sh` to install `sherpa-onnx` and remove heavy `torch` dependencies for future mobile deployments.
+- Verify that `tts_orchestrator.py` correctly interacts with the new ONNX-powered `tts_mms.py`.
+
+### 🧠 Context Memory
+The `tts_mms.py` engine is now highly optimized for mobile via `sherpa-onnx`. The memory and storage footprint of the project is drastically reduced.

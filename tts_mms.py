@@ -5,103 +5,81 @@ Myanmar/Burmese offline TTS utility.
 Uses Meta's MMS-TTS (facebook/mms-tts-mya), a VITS-based model trained
 on Burmese speech. Read text → write WAV.
 
+*** NEW ONNX ARCHITECTURE ***
+This script has been refactored to use `sherpa-onnx` instead of PyTorch.
+This massively reduces RAM usage, storage space, and speeds up execution,
+making it perfect for mobile Android/Termux environments.
 
 Pipeline:
-  input.txt → this script → MMS-TTS (VITS) → output.wav → 🔊
+  input.txt → this script → sherpa-onnx (VITS) → output.wav → 🔊
 
 Usage:
   python3 tts_mms.py input.txt              # → output.wav
   python3 tts_mms.py input.txt -o my.wav    # custom output path
   python3 tts_mms.py --demo                 # quick test with sample text
 
-Setup (one-time):
-  pip install transformers torch scipy
-  # Model downloads automatically on first run (~100MB)
-
-Offline mode (after first run):
-  The model is cached in ~/.cache/huggingface/ — works offline after that.
+Setup:
+  pip install sherpa-onnx scipy numpy
+  # Models must be downloaded to models/mms-tts-mya-onnx/
 """
 
 import argparse
 import sys
 import time
-import struct
 import os
 import numpy as np
 from typing import Tuple, Any
 from tts_utils import write_wav
 
+def get_onnx_paths():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    model_path = os.path.join(base_dir, "models", "mms-tts-mya-onnx", "model.onnx")
+    tokens_path = os.path.join(base_dir, "models", "mms-tts-mya-onnx", "tokens.txt")
+    return model_path, tokens_path
 
 def load_model(model_name: str = "facebook/mms-tts-mya") -> Tuple[Any, Any, str]:
-    """Load the MMS-TTS model and tokenizer from HuggingFace.
-
-    Downloads on first run (~100MB), then uses local cache.
-    Auto-detects CUDA for GPU acceleration.
-
-    Args:
-        model_name: HuggingFace model identifier.
-
-    Returns:
-        Tuple of (model, tokenizer, device_string).
-
-    Why eval() mode:
-        Disables dropout and gradient computation for faster inference
-        and deterministic output.
+    """Load the MMS-TTS model using sherpa-onnx for fast offline inference.
     """
-    from transformers import VitsModel, AutoTokenizer
-    import torch
+    import sherpa_onnx
 
-    print(f"Loading model: {model_name}")
+    model_path, tokens_path = get_onnx_paths()
+    if not os.path.exists(model_path):
+        raise FileNotFoundError(f"ONNX model missing at {model_path}. Please download it first.")
+
+    print(f"Loading ONNX model: {model_name} via sherpa-onnx")
     t0 = time.time()
-
-    model = VitsModel.from_pretrained(model_name)
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
-
-    # Use GPU if available
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = model.to(device)
-    model.eval()
-
+    
+    vits_config = sherpa_onnx.OfflineTtsVitsModelConfig(
+        model=model_path,
+        lexicon="",
+        tokens=tokens_path
+    )
+    
+    model_config = sherpa_onnx.OfflineTtsModelConfig(
+        vits=vits_config,
+        num_threads=1,
+        debug=False,
+        provider="cpu"
+    )
+    tts_config = sherpa_onnx.OfflineTtsConfig(model=model_config)
+    
+    model = sherpa_onnx.OfflineTts(tts_config)
+    
     t1 = time.time()
-    print(f"Model loaded in {t1 - t0:.1f}s on {device}")
-    return model, tokenizer, device
-
+    device = "cpu"
+    print(f"ONNX Model loaded in {t1 - t0:.2f}s on {device}")
+    return model, None, device
 
 def synthesize(model: Any, tokenizer: Any, device: str, text: str) -> Tuple[np.ndarray, int]:
-    """Synthesize Myanmar text to a numpy waveform.
-
-    Args:
-        model: Loaded VitsModel instance.
-        tokenizer: Loaded AutoTokenizer instance.
-        device: 'cuda' or 'cpu'.
-        text: Myanmar script text to synthesize.
-
-    Returns:
-        Tuple of (waveform_numpy_array, sample_rate_int).
-
-    Why torch.no_grad():
-        Disabling gradient tracking during inference reduces memory usage
-        by ~50% and speeds up synthesis. We never need gradients for TTS.
+    """Synthesize Myanmar text to a numpy waveform using sherpa-onnx.
     """
-    import torch
-
-    # Tokenize
-    inputs = tokenizer(text, return_tensors="pt").to(device)
-
-    # Inference (no gradient needed)
-    with torch.no_grad():
-        output = model(**inputs)
-
-    # Get waveform
-    waveform = output.waveform.cpu().squeeze().numpy()
-    sample_rate = model.config.sampling_rate
-
-    return waveform, sample_rate
-
+    audio = model.generate(text)
+    waveform = np.array(audio.samples, dtype=np.float32)
+    return waveform, audio.sample_rate
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Myanmar/Burmese offline TTS (MMS-TTS / VITS)"
+        description="Myanmar/Burmese offline TTS (MMS-TTS / VITS - ONNX Engine)"
     )
     parser.add_argument("input", nargs="?", help="Input text file")
     parser.add_argument("-o", "--output", default="output.wav", help="Output WAV file")
@@ -155,12 +133,11 @@ def main():
 
     t1 = time.time()
     duration = len(waveform) / sample_rate
-    print(f"Generated {duration:.1f}s of audio in {t1 - t0:.1f}s")
+    print(f"Generated {duration:.2f}s of audio in {t1 - t0:.2f}s")
 
     # ── Write WAV ──
     write_wav(args.output, waveform, sample_rate)
     print(f"Saved to {args.output}")
-
 
 if __name__ == "__main__":
     main()

@@ -5462,3 +5462,57 @@ tts_gui.py ကို modules ခွဲရာတွင် `ONLINE_VOICES` နှ�
 **Efficiency/Performance note:** Code များသည် လိုအပ်သော variable များကို ချက်ချင်းတွေ့ရှိနိုင်ပြီး ပြဿနာကင်းဝေးစွာ အလုပ်လုပ်နိုင်မည်ဖြစ်သည်။
 **Terminal Commands:**
 - `./start`
+
+
+---
+### 🧬 Task Name: Voice Cloning Tab Integration (OmniVoice Exploration)
+**User Intent:** 
+OmniVoice (k2-fsa) နည်းပညာကို အသုံးပြု၍ 3-10 စက္ကန့်စာ အသံဖိုင်လေးတစ်ခုဖြင့် အသံပွား (Voice Cloning) ပြုလုပ်ပေးနိုင်သော Feature အသစ်ကို UI တွင် စမ်းသပ်ထည့်သွင်းရန်။
+
+**AI Reasoning (the "Why"):**
+Myanmar TTS Pro Studio အတွက် "Cinematic Dubbing" လုပ်ဆောင်ရာတွင် အင်္ဂလိပ်စကားပြောသူ၏ အသံကိုယူ၍ မြန်မာလို အသံထွက်ရာတွင် မူရင်းအသံအတိုင်း ပြန်လည်ထုတ်ပေးနိုင်ရန် OmniVoice သည် အလွန်အသုံးဝင်ပါသည်။ ထို့ကြောင့် Gradio UI တွင် `voice_cloning.py` Tab အသစ်ကို `gui/tabs/` အောက်တွင် ဖန်တီးပြီး `tts_gui.py` တွင် ချိတ်ဆက်ပေးခဲ့သည်။
+
+**Implementation Details:**
+- `gui/tabs/voice_cloning.py` ကို အသစ်ဖန်တီးပြီး OmniVoice ၏လိုအပ်ချက်များဖြစ်သော Reference Audio Upload, Text Input, Language Selection နှင့် Voice Design Prompt များကို UI Components များအဖြစ် ရေးဆွဲခဲ့သည်။
+- `tts_gui.py` တွင် ထို Tab ကို ဝင်ရောက်ခေါ်ယူ (import) ပြီး `mock_voice_cloning` backend function လေးဖြင့် ယာယီချိတ်ဆက်ပေးခဲ့သည်။
+- လက်ရှိတွင် Backend Model မချိတ်ရသေးသဖြင့် ယာယီ Status များကိုသာ ပြသမည့် Mock Event Handler ကို အသုံးပြုထားသည်။
+
+**Efficiency/Performance note:**
+Tab အသစ်ကို Modular ပုံစံဖြင့် `gui/tabs/` တွင် သီးသန့်ရေးဆွဲထားသဖြင့် Main UI file (`tts_gui.py`) ရှုပ်ထွေးမှုကို လျှော့ချပေးနိုင်ပြီး နောင်တွင် OmniVoice Backend Engine ကို တပ်ဆင်ရာတွင် လွယ်ကူစေမည်ဖြစ်သည်။
+
+
+
+---
+### 🧬 Task Name: Backend Implementation for OmniVoice (k2-fsa)
+**User Intent:** 
+OmniVoice (k2-fsa) ၏ Python API ကို အသုံးပြု၍ အသံပွား (Voice Cloning) နှင့် Voice Design ကို အလုပ်လုပ်စေမည့် Backend Engine `tts_omnivoice.py` ကို ရေးသားပြီး UI သို့ ချိတ်ဆက်ရန်။
+
+**AI Reasoning (the "Why"):**
+`tts_gui.py` တွင် ဖန်တီးထားသော Experimental Tab သည် Backend Engine မရှိလျှင် အလုပ်မလုပ်နိုင်ပါ။ `k2-fsa/OmniVoice` သည် PyTorch အခြေခံထားပြီး `omnivoice` package မှတစ်ဆင့် API call ခေါ်ယူနိုင်သောကြောင့် `OmniVoiceEngine` class ကို သီးသန့်ထုတ်၍ `tts_omnivoice.py` အဖြစ် ရေးသားပေးခဲ့သည်။ သို့မှသာ အနာဂတ်တွင် Orchestrator ထဲသို့ အလွယ်တကူ ထည့်သွင်းနိုင်မည်ဖြစ်သည်။ အကယ်၍ Python API က အလုပ်မလုပ်ပါက CLI ဖက်သို့ Fallback ဆင်းပေးမည့် Error Handling ကိုပါ ထည့်သွင်းစဉ်းစားပေးထားသည်။
+
+**Implementation Details:**
+- `tts_omnivoice.py` ကို အသစ်ဖန်တီးပြီး `OmniVoiceEngine` class ရေးသားခဲ့သည်။
+- ၎င်းသည် `omnivoice` library မှ `OmniVoice.from_pretrained()` ဖြင့် Model ကိုခေါ်ယူပြီး `infer()` function ဖြင့် အသံဖန်တီးပေးသည်။
+- `tts_gui.py` မှ `handle_voice_cloning` သည် ထို Engine ကို Dynamic Import လုပ်၍ အမှန်တကယ် Generate လုပ်ပေးနိုင်အောင် ချိတ်ဆက်ထားသည်။ 
+
+**Efficiency/Performance note:**
+OmniVoice သည် GPU (CUDA) တွင် အလွန်မြန်ဆန်စွာ (RTF 0.025) အလုပ်လုပ်နိုင်ပြီး၊ CPU တွင်လည်း Run နိုင်အောင် Architecture ရေးဆွဲပေးထားသည်။
+
+
+
+---
+### 🧬 Task Name: Refactor Offline MMS Engine to Sherpa-ONNX
+**User Intent:** 
+Termux နှင့် Android ဖုန်းများတွင် RAM အလွန်စားပြီး လေးလံသော PyTorch MMS model အစား၊ ပေါ့ပါးပြီး မြန်ဆန်သော `sherpa-onnx` C++ Backend ကို အသုံးပြုရန်။
+
+**AI Reasoning (the "Why"):**
+PyTorch သည် Android တွင် Run ရန် RAM (1GB-2GB) အနည်းဆုံးလိုအပ်ပြီး Storage Space (2-3GB) ယူပါသည်။ `sherpa-onnx` သို့ပြောင်းလဲလိုက်ခြင်းဖြင့် Model သည် `100MB` ဝန်းကျင်သာရှိတော့ပြီး RAM ကို 50-100MB သာ အသုံးပြုကာ CPU ပေါ်တွင် အလွန်မြန်ဆန်စွာ (Faster than Real-Time) အလုပ်လုပ်နိုင်မည်ဖြစ်သည်။ ထို့ကြောင့် `facebook/mms-tts-mya` ၏ ONNX conversion file များကို Download လုပ်ပြီး `tts_mms.py` ကို အလုံးစုံ Refactor လုပ်ခဲ့သည်။
+
+**Implementation Details:**
+- `sherpa-onnx` package ကို `pip install` ဖြင့် သွင်းယူခဲ့သည်။
+- HuggingFace (willwade repo) မှ Pre-converted `mms-tts-mya` ONNX model (`model.onnx` နှင့် `tokens.txt`) ကို `models/mms-tts-mya-onnx/` အောက်သို့ Download ဆွဲယူခဲ့သည်။
+- `tts_mms.py` ထဲရှိ PyTorch `VitsModel` များကို ဖယ်ရှားပြီး `sherpa_onnx.OfflineTts` ဖြင့် အစားထိုးရေးသားခဲ့သည်။
+
+**Efficiency/Performance note:**
+အသံဖိုင် 11 စက္ကန့်စာကို CPU ပေါ်တွင် 8 စက္ကန့်အတွင်း ဖန်တီးပေးနိုင်ခဲ့သည်။ RAM အသုံးပြုမှု သိသာစွာ လျော့ကျသွားပြီး Storage space ၂ ဂစ်နီးပါး သက်သာသွားပါသည်။
+

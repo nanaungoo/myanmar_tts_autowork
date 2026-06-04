@@ -340,6 +340,15 @@ def create_ui():
             quick_db_name = q_comps["quick_db_name"]
             save_quick_to_db_btn = q_comps["save_quick_to_db_btn"]
             save_quick_status = q_comps["save_quick_status"]
+            from gui.tabs.voice_cloning import build_voice_cloning_tab
+            vc_comps = build_voice_cloning_tab(db_upd, ALL_VOICES, PERSONA_PRESETS)
+            vc_generate_btn = vc_comps["vc_generate_btn"]
+            vc_ref_audio = vc_comps["vc_ref_audio"]
+            vc_target_lang = vc_comps["vc_target_lang"]
+            vc_voice_design = vc_comps["vc_voice_design"]
+            vc_input_text = vc_comps["vc_input_text"]
+            vc_output_audio = vc_comps["vc_output_audio"]
+            vc_status = vc_comps["vc_status"]
             from gui.tabs.multi_lingual import build_multi_lingual_tab
             build_multi_lingual_tab()
             from gui.tabs.prosody_lab import build_prosody_lab_tab
@@ -548,6 +557,31 @@ def create_ui():
             [quick_db_name, voice_q, format_q], 
             [save_quick_status, db_proj_list, q_proj_list, t_proj_list, trl_proj_list, std_proj_list, aia_proj_list, p_proj_list, vp_proj_list]
         )
+
+        def handle_voice_cloning(ref, lang, prompt, text):
+            if not ref:
+                return None, "❌ Error: Please upload a reference audio file first."
+            if not text:
+                return None, "❌ Error: Please enter text to synthesize."
+            
+            try:
+                from tts_omnivoice import OmniVoiceEngine, HAS_OMNIVOICE
+                if not HAS_OMNIVOICE:
+                    return None, "❌ Error: omnivoice package is not installed. Please run `pip install omnivoice`"
+                
+                engine = OmniVoiceEngine()
+                out_path = os.path.join(OUTPUT_DIR, f"omnivoice_{int(time.time())}.wav")
+                # Strip lang tag e.g. "Burmese (my)" -> "my"
+                lang_code = lang.split("(")[-1].replace(")", "").strip() if "(" in lang else "my"
+                
+                final_out = engine.synthesize(text=text, ref_audio_path=ref, voice_design_prompt=prompt, lang=lang_code, output_path=out_path)
+                return final_out, f"✅ [OmniVoice Engine] Generation successful! Saved to {final_out}"
+            except Exception as e:
+                logger.error(f"Voice cloning failed: {e}")
+                return None, f"❌ Engine Error: {str(e)}"
+
+        vc_generate_btn.click(handle_voice_cloning, [vc_ref_audio, vc_target_lang, vc_voice_design, vc_input_text], [vc_output_audio, vc_status])
+
         lab_btn.click(service.synthesize_lab, [lab_text, lab_ref, lab_voice, lab_style], [lab_out, info_out, hist_table])
         # txc_btn.click is registered below to chain reactive UI project dropdown updates
         txc_save_btn.click(service.save_transcription_edits, [txc_table], [txc_status])
