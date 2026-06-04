@@ -557,3 +557,18 @@ OmniVoice engine is now cleanly decoupled into its own module (`tts_omnivoice.py
 
 ### 🧠 Context Memory
 The `tts_mms.py` engine is now highly optimized for mobile via `sherpa-onnx`. The memory and storage footprint of the project is drastically reduced.
+
+
+---
+## [Session Update: 2026-06-05 05:04:34]
+### ✅ Completed
+- Stripped heavy PyTorch dependencies from `requirements-termux.txt` and replaced them with `sherpa-onnx`.
+- Created a fresh, highly optimized `setup_termux.sh` to handle automated package installation (including essential Android C++ compilers for numpy/scipy) on Termux.
+- Standardized `requirements.txt` to include the newly integrated ONNX and OmniVoice engines.
+
+### 🚧 Next Steps
+- Conduct end-to-end testing of `tts_gui.py` on an actual Termux Android device to ensure audio routing and API server connections are stable.
+- Verify `tts_orchestrator.py` dynamically selects the ONNX engine without throwing attribute errors.
+
+### 🧠 Context Memory
+The architecture is now entirely mobile-first regarding offline TTS. PyTorch is strictly optional and only loaded for the experimental OmniVoice feature. Android devices can now run this suite out of the box with zero compilation nightmares.

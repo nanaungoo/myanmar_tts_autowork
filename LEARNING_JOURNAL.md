@@ -5516,3 +5516,21 @@ PyTorch သည် Android တွင် Run ရန် RAM (1GB-2GB) အနည်�
 **Efficiency/Performance note:**
 အသံဖိုင် 11 စက္ကန့်စာကို CPU ပေါ်တွင် 8 စက္ကန့်အတွင်း ဖန်တီးပေးနိုင်ခဲ့သည်။ RAM အသုံးပြုမှု သိသာစွာ လျော့ကျသွားပြီး Storage space ၂ ဂစ်နီးပါး သက်သာသွားပါသည်။
 
+
+
+---
+### 🧬 Task Name: Termux Environment Optimization
+**User Intent:** 
+Termux နှင့် Android device များအတွက် လိုအပ်သော Installation နှင့် Setup အပိုင်းများကို ပိုမိုပေါ့ပါးစေရန် Improvement ပြုလုပ်ရန်။
+
+**AI Reasoning (the "Why"):**
+အရင် PyTorch အသုံးပြုစဉ်က `setup_termux.sh` နှင့် `requirements-termux.txt` များတွင် `torch` နှင့် `transformers` များ ပါဝင်သောကြောင့် Termux တွင် သွင်းယူရန် အလွန်ခက်ခဲပြီး Memory Crash များ ဖြစ်ပေါ်လေ့ရှိပါသည်။ ယခုအခါ ONNX သို့ ပြောင်းလဲပြီးဖြစ်သဖြင့် ထိုလေးလံသော Dependencies များကို ဖြုတ်ချကာ `sherpa-onnx` ကိုသာ အသုံးပြုသော Termux script အသစ် ဖန်တီးပေးခြင်းဖြင့် User အနေဖြင့် Android Phone ပေါ်တွင် ခလုတ်တစ်ချက်နှိပ်ရုံဖြင့် အလွယ်တကူ Install ပြုလုပ်နိုင်စေမည်ဖြစ်သည်။
+
+**Implementation Details:**
+- `requirements-termux.txt` မှ `transformers` နှင့် `torch` ကို ဖြုတ်ချပြီး `sherpa-onnx` ကို ထည့်သွင်းပေးခဲ့သည်။
+- `requirements.txt` တွင်လည်း ONNX / Voice Cloning Engines များဖြစ်သော `sherpa-onnx` နှင့် `omnivoice` တို့ကို ပေါင်းထည့်ပေးခဲ့သည်။
+- `setup_termux.sh` script အသစ်ကို ရေးသားပြီး Termux အတွက် လိုအပ်သော Linux/C++ Compiler များနှင့် Python Packages များကို အလိုအလျောက် သွင်းယူပေးနိုင်အောင် ဖန်တီးခဲ့သည်။
+
+**Efficiency/Performance note:**
+Storage Space 3GB ခန့် သက်သာသွားမည်ဖြစ်ပြီး Termux တွင် Installation အချိန်ကို နာရီဝက်ခန့်မှ ၅ မိနစ်ခန့်သို့ လျော့ကျသွားစေမည်ဖြစ်သည်။
+

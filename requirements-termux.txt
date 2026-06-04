@@ -1,16 +1,15 @@
 # ============================================================
 # Myanmar TTS — Termux/Android Requirements (CPU-only, ARM)
 # ============================================================
-# Install torch separately from Termux repo:
-#   pkg install python-torch
+# ONNX engine has eradicated the need for PyTorch! 
+# We now use the lightning-fast sherpa-onnx backend.
 #
-# Then install these:
+# Install these:
 #   uv pip install -r requirements-termux.txt
 # ============================================================
 
-# Hugging Face (no torch install — use Termux pkg)
-transformers>=4.30.0
-# NOTE: torch is NOT here — install via: pkg install python-torch
+# Core TTS Engine (ONNX CPU Backend)
+sherpa-onnx>=1.10.0
 
 # Audio
 pydub>=0.25.1
