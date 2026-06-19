@@ -62,7 +62,7 @@ def build_transcriber_tab(ctx):
                         choices=[("English (en)", "en"), ("Chinese (cn)", "cn"), ("French (fr)", "fr")],
                         value="en"
                     )
-                    txc_engine = gr.Radio(["vosk", "whisper"], value="vosk", label="STT Engine Strategy")
+                    txc_engine = gr.Radio(["vosk", "whisper", "sherpa-onnx"], value="vosk", label="STT Engine Strategy")
                     txc_vosk_model = gr.Dropdown(
                         label="Vosk Model Configuration (မော်ဒယ်ဗားရှင်း)",
                         choices=[
@@ -85,14 +85,28 @@ def build_transcriber_tab(ctx):
                         visible=False,
                         info="Select larger models for higher accuracy (requires more RAM)."
                     )
+                    txc_sherpa_model = gr.Dropdown(
+                        label="Sherpa-ONNX Model Configuration",
+                        choices=[
+                            ("Nemotron Speech (en-US) - INT8", "csukuangfj/sherpa-onnx-nemotron-speech-streaming-en-0.6b-int8-2026-01-14"),
+                            ("SenseVoice (Multilingual) - INT8", "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17")
+                        ],
+                        value="csukuangfj/sherpa-onnx-nemotron-speech-streaming-en-0.6b-int8-2026-01-14",
+                        visible=False,
+                        info="Select INT8 optimized conformer models for offline CPU inference."
+                    )
                     
                     def update_engine_ui(engine):
-                        return gr.update(visible=(engine == "vosk")), gr.update(visible=(engine == "whisper"))
+                        return (
+                            gr.update(visible=(engine == "vosk")), 
+                            gr.update(visible=(engine == "whisper")),
+                            gr.update(visible=(engine == "sherpa-onnx"))
+                        )
                         
                     txc_engine.change(
                         fn=update_engine_ui,
                         inputs=[txc_engine],
-                        outputs=[txc_vosk_model, txc_whisper_model],
+                        outputs=[txc_vosk_model, txc_whisper_model, txc_sherpa_model],
                         queue=False
                     )
 
@@ -737,4 +751,5 @@ def build_transcriber_tab(ctx):
         "txc_table": txc_table,
         "txc_vosk_model": txc_vosk_model,
         "txc_whisper_model": txc_whisper_model,
+        "txc_sherpa_model": txc_sherpa_model,
     }

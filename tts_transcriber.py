@@ -6,6 +6,7 @@ import requests
 import zipfile
 import logging
 import subprocess
+import numpy as np
 from abc import ABC, abstractmethod
 from typing import List, Optional, Tuple
 
@@ -358,6 +359,346 @@ class WhisperTranscriber(BaseTranscriber):
             "text": sanitize_repetitive_text(raw_text)
         }
 
+class SherpaOnnxTranscriber(BaseTranscriber):
+    def __init__(self, model_name: str = "csukuangfj/sherpa-onnx-nemotron-speech-streaming-en-0.6b-int8-2026-01-14"):
+        self.model_name = model_name
+        self.models_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "sherpa-onnx")
+        os.makedirs(self.models_dir, exist_ok=True)
+        
+    def _check_model_files_complete(self, local_path: str) -> bool:
+        if not os.path.isdir(local_path):
+            return False
+        try:
+            files = os.listdir(local_path)
+        except Exception:
+            return False
+            
+        # Must have tokens
+        tokens_present = any("tokens" in f and f.endswith(".txt") for f in files) or "tokens.txt" in files
+        if not tokens_present:
+            return False
+            
+        # Check ONNX files based on model type
+        model_name_lower = self.model_name.lower()
+        
+        if "whisper" in model_name_lower:
+            # Whisper offline needs encoder and decoder ONNX files
+            has_encoder = any("encoder" in f.lower() and f.endswith(".onnx") for f in files)
+            has_decoder = any("decoder" in f.lower() and f.endswith(".onnx") for f in files)
+            return has_encoder and has_decoder
+            
+        elif "sense-voice" in model_name_lower or "sensevoice" in model_name_lower:
+            # SenseVoice offline needs model ONNX file
+            return any(f.endswith(".onnx") for f in files)
+            
+        elif "streaming" in model_name_lower or "online" in model_name_lower or "transducer" in model_name_lower:
+            # Transducer online needs encoder, decoder, and joiner ONNX files
+            has_encoder = any("encoder" in f.lower() and f.endswith(".onnx") for f in files)
+            has_decoder = any("decoder" in f.lower() and f.endswith(".onnx") for f in files)
+            has_joiner = any("joiner" in f.lower() and f.endswith(".onnx") for f in files)
+            return has_encoder and has_decoder and has_joiner
+            
+        else:
+            # CTC or general fallback
+            return any(f.endswith(".onnx") for f in files)
+
+    def download_model(self) -> str:
+        """
+        Download the model from Hugging Face hub if not present locally.
+        Returns the local directory path of the model.
+        """
+        shortname = self.model_name.split("/")[-1]
+        local_path = os.path.join(self.models_dir, shortname)
+        
+        # Check if already downloaded and has config/model files complete
+        if self._check_model_files_complete(local_path):
+            logger.info(f"📂 Using project-local sherpa-onnx model: {local_path}")
+            return local_path
+
+        logger.info(f"📡 Downloading sherpa-onnx model '{self.model_name}' from HF hub...")
+        from huggingface_hub import snapshot_download
+        
+        allow_patterns = None
+        # Optimize SenseVoice download: only download INT8 ONNX and tokens.txt to save ~900MB bandwidth
+        if "sense-voice" in self.model_name.lower() or "sensevoice" in self.model_name.lower():
+            allow_patterns = ["*model.int8.onnx", "*tokens.txt"]
+            
+        # Temporarily disable offline mode for downloading from HF Hub
+        _saved_hf = os.environ.pop("HF_HUB_OFFLINE", None)
+        _saved_tf = os.environ.pop("TRANSFORMERS_OFFLINE", None)
+        try:
+            snapshot_download(
+                repo_id=self.model_name,
+                local_dir=local_path,
+                local_dir_use_symlinks=False,
+                allow_patterns=allow_patterns
+            )
+            logger.info(f"✅ Model downloaded successfully to: {local_path}")
+        finally:
+            if _saved_hf:
+                os.environ["HF_HUB_OFFLINE"] = _saved_hf
+            if _saved_tf:
+                os.environ["TRANSFORMERS_OFFLINE"] = _saved_tf
+                
+        return local_path
+
+    def download_vad_model(self) -> str:
+        """
+        Download silero_vad.onnx to models/sherpa-onnx/silero_vad.onnx if not present.
+        """
+        vad_path = os.path.join(self.models_dir, "silero_vad.onnx")
+        if os.path.exists(vad_path):
+            return vad_path
+            
+        logger.info("📥 Downloading silero_vad.onnx model...")
+        import urllib.request
+        url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
+        urllib.request.urlretrieve(url, vad_path)
+        logger.info(f"✅ silero_vad.onnx saved to {vad_path}")
+        return vad_path
+
+    def _convert_to_16k_mono(self, input_path: str) -> Optional[str]:
+        output_path = os.path.join(os.path.dirname(input_path), f"temp_16k_{os.path.basename(input_path)}.wav")
+        cmd = [
+            "ffmpeg", "-y", "-i", input_path,
+            "-ar", "16000", "-ac", "1",
+            "-acodec", "pcm_s16le",
+            output_path
+        ]
+        try:
+            logger.info("🎵 Converting audio to 16kHz Mono PCM for sherpa-onnx...")
+            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+            return output_path
+        except Exception as e:
+            logger.error(f"❌ FFmpeg conversion failed: {e}")
+            return None
+
+    def transcribe(self, audio_path: str, language: str = "en", gap_threshold: float = 0.8, max_words: int = 15) -> List[dict]:
+        try:
+            import sherpa_onnx
+            import soundfile as sf
+        except ImportError as e:
+            logger.error(f"❌ sherpa-onnx or soundfile is not installed: {e}")
+            return []
+
+        # Download model and VAD
+        model_dir = self.download_model()
+        vad_model_path = self.download_vad_model()
+
+        # Convert audio to 16kHz Mono WAV
+        wav_path = self._convert_to_16k_mono(audio_path)
+        if not wav_path:
+            return []
+
+        # Read audio using soundfile (normalized float32)
+        try:
+            audio_data, sample_rate = sf.read(wav_path, dtype='float32')
+            logger.info(f"🎵 sf.read: shape={audio_data.shape}, min={np.min(audio_data)}, max={np.max(audio_data)}, has_nan={np.any(np.isnan(audio_data))}")
+            os.remove(wav_path) # cleanup temp file immediately
+        except Exception as e:
+            logger.error(f"❌ Failed to read wav file: {e}")
+            if os.path.exists(wav_path):
+                os.remove(wav_path)
+            return []
+
+        if sample_rate != 16000:
+            logger.error(f"❌ Expected 16000Hz audio, got {sample_rate}Hz")
+            return []
+
+        # Initialize VAD
+        vad_config = sherpa_onnx.VadModelConfig()
+        vad_config.silero_vad.model = vad_model_path
+        vad_config.silero_vad.threshold = 0.5
+        vad_config.silero_vad.min_silence_duration = gap_threshold
+        vad_config.silero_vad.min_speech_duration = 0.1
+        vad_config.sample_rate = 16000
+        
+        # Pad audio with trailing silence to ensure VAD detects and closes active segments at the end
+        padding_duration = max(2.0, gap_threshold + 0.5)
+        silence_padding = np.zeros(int(16000 * padding_duration), dtype=np.float32)
+        audio_data_padded = np.concatenate([audio_data, silence_padding])
+        
+        # Create Voice Activity Detector
+        buffer_size = int(len(audio_data_padded) / 16000) + 100
+        vad = sherpa_onnx.VoiceActivityDetector(vad_config, buffer_size_in_seconds=buffer_size)
+        
+        # Feed waveform in chunks of window_size (required for Silero VAD state updates)
+        window_size = vad_config.silero_vad.window_size
+        i = 0
+        while i < len(audio_data_padded):
+            chunk = audio_data_padded[i:i + window_size]
+            if len(chunk) < window_size:
+                chunk = np.pad(chunk, (0, window_size - len(chunk)), 'constant')
+            vad.accept_waveform(chunk)
+            i += window_size
+        
+        # Get speech segments from VAD
+        speech_segments = []
+        while not vad.empty():
+            segment = vad.front
+            # Copy start time and samples immediately before popping to prevent C++ memory reclamation
+            speech_segments.append({
+                "start": segment.start,
+                "samples": np.array(segment.samples, dtype=np.float32)
+            })
+            vad.pop()
+
+        if not speech_segments:
+            logger.info("ℹ️ No speech segments detected by VAD.")
+            return []
+
+        logger.info(f"🎙️ VAD detected {len(speech_segments)} speech segments. Initializing recognizer...")
+
+        # Initialize Recognizer based on model type
+        recognizer = self._init_recognizer(model_dir)
+        if not recognizer:
+            return []
+
+        is_online = isinstance(recognizer, sherpa_onnx.OnlineRecognizer)
+        sentences = []
+
+        # Transcribe each segment
+        for idx, segment in enumerate(speech_segments):
+            start_sec = segment["start"] / 16000.0
+            duration_sec = len(segment["samples"]) / 16000.0
+            samples_np = segment["samples"]
+            
+            # Feed segment audio to recognizer
+            if is_online:
+                stream = recognizer.create_stream()
+                stream.accept_waveform(16000, samples_np)
+                # Add tail paddings to flush final chunks in online models
+                tail_paddings = np.zeros(int(0.66 * 16000), dtype=np.float32)
+                stream.accept_waveform(16000, tail_paddings)
+                stream.input_finished()
+                while recognizer.is_ready(stream):
+                    recognizer.decode_stream(stream)
+                text = recognizer.get_result(stream).strip()
+            else:
+                stream = recognizer.create_stream()
+                stream.accept_waveform(16000, samples_np)
+                recognizer.decode_stream(stream)
+                text = stream.result.text.strip()
+
+            logger.info(f"🎙️ Segment {idx+1}: start={start_sec:.2f}s, dur={duration_sec:.2f}s -> Raw Text: '{text}'")
+            if not text:
+                continue
+
+            sentences.append({
+                "start_sec": round(start_sec, 3),
+                "end_sec": round(start_sec + duration_sec, 3),
+                "duration_sec": round(duration_sec, 3),
+                "text": sanitize_repetitive_text(text)
+            })
+
+        logger.info(f"✅ sherpa-onnx transcription complete. Found {len(sentences)} segments.")
+        return sentences
+
+    def _init_recognizer(self, model_dir: str):
+        import sherpa_onnx
+        
+        # Resolve common file names
+        tokens_path = os.path.join(model_dir, "tokens.txt")
+        if not os.path.exists(tokens_path):
+            # Check for other variations like tiny.en-tokens.txt
+            files = os.listdir(model_dir)
+            t_file = next((f for f in files if "tokens" in f and f.endswith(".txt")), None)
+            if t_file:
+                tokens_path = os.path.join(model_dir, t_file)
+            else:
+                logger.error(f"❌ tokens file not found in {model_dir}")
+                return None
+
+        # Check files to determine model type
+        files = os.listdir(model_dir)
+        
+        # Check if it is a transducer
+        encoder_path = next((os.path.join(model_dir, f) for f in files if "encoder" in f and not "whisper" in f.lower() and not "tiny" in f.lower() and f.endswith(".onnx")), None)
+        decoder_path = next((os.path.join(model_dir, f) for f in files if "decoder" in f and not "whisper" in f.lower() and not "tiny" in f.lower() and f.endswith(".onnx")), None)
+        joiner_path = next((os.path.join(model_dir, f) for f in files if "joiner" in f and f.endswith(".onnx")), None)
+
+        # Check if it is SenseVoice
+        sense_voice_path = next((os.path.join(model_dir, f) for f in files if f.endswith(".onnx") and ("sense-voice" in model_dir.lower() or "sensevoice" in f.lower() or "sense_voice" in f.lower() or "model" in f.lower())), None)
+
+        # Check if it is NeMo CTC
+        ctc_path = next((os.path.join(model_dir, f) for f in files if "nemo" in model_dir.lower() and f.endswith(".onnx")), None)
+
+        # Check if it is Whisper
+        whisper_encoder = next((os.path.join(model_dir, f) for f in files if "encoder" in f.lower() and ("whisper" in f.lower() or "tiny" in f.lower() or "base" in f.lower() or "small" in f.lower() or "medium" in f.lower()) and f.endswith(".onnx")), None)
+        whisper_decoder = next((os.path.join(model_dir, f) for f in files if "decoder" in f.lower() and ("whisper" in f.lower() or "tiny" in f.lower() or "base" in f.lower() or "small" in f.lower() or "medium" in f.lower()) and f.endswith(".onnx")), None)
+        
+        # Detect if streaming vs offline
+        is_streaming = "streaming" in self.model_name.lower() or "online" in self.model_name.lower()
+
+        try:
+            if is_streaming:
+                logger.info(f"⚙️ Initializing Online (Streaming) Recognizer for transducer model...")
+                if not (encoder_path and decoder_path and joiner_path):
+                    logger.error(f"❌ Transducer model files (encoder/decoder/joiner) missing in {model_dir}")
+                    return None
+                    
+                return sherpa_onnx.OnlineRecognizer.from_transducer(
+                    tokens=tokens_path,
+                    encoder=encoder_path,
+                    decoder=decoder_path,
+                    joiner=joiner_path,
+                    num_threads=2,
+                    decoding_method="greedy_search"
+                )
+            else:
+                logger.info(f"⚙️ Initializing Offline Recognizer...")
+                if whisper_encoder and whisper_decoder:
+                    logger.info(f"ℹ️ Detected Whisper model: {whisper_encoder}")
+                    return sherpa_onnx.OfflineRecognizer.from_whisper(
+                        encoder=whisper_encoder,
+                        decoder=whisper_decoder,
+                        tokens=tokens_path,
+                        num_threads=2
+                    )
+                elif sense_voice_path:
+                    logger.info(f"ℹ️ Detected SenseVoice model: {sense_voice_path}")
+                    return sherpa_onnx.OfflineRecognizer.from_sense_voice(
+                        model=sense_voice_path,
+                        tokens=tokens_path,
+                        num_threads=2,
+                        use_itn=True
+                    )
+                elif encoder_path and decoder_path and joiner_path:
+                    logger.info(f"ℹ️ Detected Transducer model: {encoder_path}")
+                    return sherpa_onnx.OfflineRecognizer.from_transducer(
+                        encoder=encoder_path,
+                        decoder=decoder_path,
+                        joiner=joiner_path,
+                        tokens=tokens_path,
+                        num_threads=2,
+                        decoding_method="greedy_search"
+                    )
+                elif ctc_path:
+                    logger.info(f"ℹ️ Detected NeMo CTC model: {ctc_path}")
+                    return sherpa_onnx.OfflineRecognizer.from_nemo_ctc(
+                        model=ctc_path,
+                        tokens=tokens_path,
+                        num_threads=2,
+                        decoding_method="greedy_search"
+                    )
+                else:
+                    fallback_path = next((os.path.join(model_dir, f) for f in files if f.endswith(".onnx")), None)
+                    if fallback_path:
+                        logger.info(f"ℹ️ Fallback CTC model: {fallback_path}")
+                        return sherpa_onnx.OfflineRecognizer.from_nemo_ctc(
+                            model=fallback_path,
+                            tokens=tokens_path,
+                            num_threads=2,
+                            decoding_method="greedy_search"
+                        )
+                    logger.error(f"❌ No valid ONNX model file found in {model_dir}")
+                    return None
+        except Exception as e:
+            logger.error(f"❌ Failed to instantiate sherpa-onnx recognizer: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
+            return None
+
 # Factory for future extensibility
 class TranscriberFactory:
     @staticmethod
@@ -366,6 +707,8 @@ class TranscriberFactory:
             return VoskTranscriber(model_name=model_name)
         elif engine == "whisper":
             return WhisperTranscriber(model_name=model_name or "openai/whisper-tiny")
+        elif engine == "sherpa-onnx":
+            return SherpaOnnxTranscriber(model_name=model_name or "csukuangfj/sherpa-onnx-nemotron-speech-streaming-en-0.6b-int8-2026-01-14")
         else:
             raise ValueError(f"Unknown transcription engine: {engine}")
 

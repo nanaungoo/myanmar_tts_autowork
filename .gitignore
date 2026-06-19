@@ -97,6 +97,7 @@ pnpm-lock.yaml
 # IDE & Editor Configurations
 .vscode/
 .idea/
+.claude/
 *.suo
 *.ntvs*
 *.njsproj

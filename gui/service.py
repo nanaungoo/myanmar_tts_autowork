@@ -3799,7 +3799,7 @@ class TTSService:
 
     async def run_transcription(
         self, audio_file, lang, engine, gap_threshold=0.8, max_words=15, 
-        whisper_model=None, vosk_model=None
+        whisper_model=None, vosk_model=None, sherpa_model=None
     ):
         if not audio_file:
             yield gr.update(visible=False), "❌ Please upload an audio or video file first.", None
@@ -3844,7 +3844,15 @@ class TTSService:
         srt_path = os.path.join(self.output_dir, f"{base}_{ts}.srt")
         clips_dir = os.path.join(self.output_dir, f"prosody_clips_{ts}")
         
-        selected_model = whisper_model if engine == "whisper" else vosk_model
+        if engine == "whisper":
+            selected_model = whisper_model
+        elif engine == "vosk":
+            selected_model = vosk_model
+        elif engine == "sherpa-onnx":
+            selected_model = sherpa_model
+        else:
+            selected_model = None
+
         status, segments = process_transcription_to_srt(
             audio_path_str, srt_path, engine=engine, lang=lang,
             gap_threshold=float(gap_threshold), max_words=int(max_words),

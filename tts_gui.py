@@ -126,6 +126,7 @@ def create_ui():
             txc_table = transcriber_comps['txc_table']
             txc_vosk_model = transcriber_comps['txc_vosk_model']
             txc_whisper_model = transcriber_comps['txc_whisper_model']
+            txc_sherpa_model = transcriber_comps['txc_sherpa_model']
             from gui.tabs.translator import build_translator_tab
             translator_comps = build_translator_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
             bulk_translate_btn = translator_comps['bulk_translate_btn']
@@ -1049,7 +1050,7 @@ def create_ui():
 
         txc_btn.click(
             service.run_transcription,
-            [txc_file, txc_lang, txc_engine, txc_gap_threshold, txc_max_words, txc_whisper_model, txc_vosk_model],
+            [txc_file, txc_lang, txc_engine, txc_gap_threshold, txc_max_words, txc_whisper_model, txc_vosk_model, txc_sherpa_model],
             [txc_area, txc_status, txc_table]
         ).then(
             global_refresh_all,

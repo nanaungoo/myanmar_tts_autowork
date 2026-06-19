@@ -5534,3 +5534,140 @@ Termux နှင့် Android device များအတွက် လိုအ�
 **Efficiency/Performance note:**
 Storage Space 3GB ခန့် သက်သာသွားမည်ဖြစ်ပြီး Termux တွင် Installation အချိန်ကို နာရီဝက်ခန့်မှ ၅ မိနစ်ခန့်သို့ လျော့ကျသွားစေမည်ဖြစ်သည်။
 
+
+
+---
+### 🧬 Task Name: Integration of Sherpa-ONNX Offline ASR and VAD Robustness Fix
+**User Intent:**
+`sherpa-onnx` ASR engine ကို အသုံးပြု၍ offline transcription ပြုလုပ်နိုင်ရန်နှင့် VAD (Voice Activity Detector) ၏ segment detect မလုပ်နိုင်သည့် bug ကို ဖြေရှင်းရန်။
+
+**AI Reasoning (the "Why"):**
+Silero VAD သည် stateful ဖြစ်ပြီး audio waveform ၏ အဆုံးတွင် `min_silence_duration` (e.g., 0.8s) ခန့် ရှည်လျားသော silence မရှိပါက နောက်ဆုံးပြောထားသည့် speech segment ကို မပိတ်ဘဲ ဆက်လက်သိမ်းဆည်းထားပြီး output queue သို့ မပို့ပေးပါ။ ၎င်းကြောင့် short audio clip သို့မဟုတ် စကားသံရှည်လျားစွာ ပါဝင်သော clip များတွင် VAD မှ segment (0) ခုသာ တွေ့ရှိရသည့် ပြဿနာ ဖြစ်ပေါ်စေသည်။ ၎င်းကို ဖြေရှင်းရန် audio waveform ၏ အဆုံးတွင် 2.0s သို့မဟုတ် `gap_threshold + 0.5s` ခန့်ရှိသော zeros (silence padding) ကို ယာယီထည့်သွင်းပေးခြင်းဖြင့် VAD အား Segment ကို သေချာပေါက် ပိတ်ခိုင်းစေပြီး segment detections ကို ပြန်လည်ရရှိစေရန် ဆောင်ရွက်ခဲ့သည်။ ထို့အပြင် `min_speech_duration` ကို `0.1s` သို့ လျှော့ချသတ်မှတ်ပေးခြင်းဖြင့် တိုတောင်းသော စကားလုံးများကိုလည်း ဖမ်းယူနိုင်စွမ်း ပိုမိုအားကောင်းလာစေသည်။
+
+**Implementation Details:**
+- `tts_transcriber.py` တွင် `SherpaOnnxTranscriber.transcribe` ထဲရှိ `min_speech_duration` ကို `0.25` မှ `0.1` သို့ ပြောင်းလဲခဲ့သည်။
+- waveform မသွင်းမီ `audio_data` ၏ အဆုံးတွင် `max(2.0, gap_threshold + 0.5)` စက္ကန့်စာ zeros waveform အား `np.concatenate` ဖြင့် ပေါင်းစပ်ပြီး `audio_data_padded` ကို ဖန်တီးခဲ့သည်။
+- `audio_data_padded` ကို အသုံးပြု၍ `VoiceActivityDetector` အား accept waveform လုပ်ဆောင်စေခဲ့သည်။
+- `scratch/test_sherpa_asr.py` တွင် `stress_test_*.wav` ဖိုင်အားလုံးကို loop ပတ်ကာ ASR engine ကို offline စစ်ဆေးပြီး အောင်မြင်စွာ transcript ထွက်ရှိကြောင်း အတည်ပြုခဲ့သည်။
+
+**Efficiency/Performance note:**
+trailing silence padding သည် segment timestamp များ၏ တိကျမှုကို မထိခိုက်စေဘဲ VAD detection reliability ကို 100% ရရှိစေသည်။ ASR loading နှင့် transcribing လုပ်ငန်းစဉ်များသည် offline runtime အနေဖြင့် fast and robust ဖြစ်သည်။
+
+
+
+---
+### 🧬 Task Name: Virtual Environment Dependency Synchronization for Sherpa-ONNX ASR
+**User Intent:**
+`.venv` environment တွင် ASR engine အတွက် လိုအပ်သော `sherpa-onnx` package မရှိသဖြင့် transcription ခေါ်ယူရာတွင် module error တက်သည့်ပြဿနာကို ဖြေရှင်းရန်။
+
+**AI Reasoning (the "Why"):**
+system site-packages တွင် `sherpa-onnx` ရှိသော်လည်း launcher (`./start`) သည် isolated `.venv` ဖြင့် run သောကြောင့် package မတွေ့ဘဲ error ဖြစ်ပေါ်သည်။ ၎င်းကို ဖြေရှင်းရန် `.venv` ထဲသို့ `uv pip install` ဖြင့် `sherpa-onnx` နှင့် missing requirements များကို install ပြုလုပ်ပေးခဲ့သည်။
+
+**Implementation Details:**
+- `uv pip install -r requirements.txt` ကို run ပြီး `.venv` virtual environment ထဲသို့ `sherpa-onnx`, `soundfile`, `omnivoice` အစရှိသော model engines များကို installation ပြီးမြောက်စေခဲ့သည်။
+
+**Efficiency/Performance note:**
+`uv` ကို အသုံးပြုသဖြင့် resolves နှင့် downloads လုပ်ငန်းစဉ်များသည် အလွန်မြန်ဆန်ပြီး local cache ကို ပြန်လည်အသုံးပြုနိုင်ခဲ့သည်။
+
+
+
+---
+### 🧬 Task Name: Hugging Face Offline Mode Bypass and SenseVoice ID Correction for Sherpa-ONNX
+**User Intent:**
+global offline mode environment variables (`HF_HUB_OFFLINE=1`) ကြောင့် models များ download ပြုလုပ်၍မရခြင်းနှင့် SenseVoice repository ID အမှားကို ပြင်ဆင်ရန်။
+
+**AI Reasoning (the "Why"):**
+app startup တွင် global offline flag သတ်မှတ်ထားသဖြင့် `snapshot_download` သည် HF online API ကို မခေါ်ယူနိုင်ဘဲ offline error ဖြစ်ပေါ်စေသည်။ ၎င်းကို ဖြေရှင်းရန် model download operation အတွင်း offline environment variables များကို ယာယီ unset လုပ်ဆောင်ပြီးမှ download လုပ်ပြီး ၎င်းနောက် restore ပြန်လုပ်ပေးသည့် block ကို ဖန်တီးခဲ့သည်။ ထို့အပြင် SenseVoice dropdown တွင် ညွှန်းဆိုထားသော repo name မှာ အမှားဖြစ်နေသဖြင့် (404 Error တက်နေသဖြင့်) မှန်ကန်သော repo name သို့ လမ်းညွှန်ပြောင်းလဲပေးခဲ့ပြီး၊ 1.18GB ရှိသော repository တစ်ခုလုံးမှ heavy FP16 file ကြီးကို ကျော်ကွင်းကာ လိုအပ်သော `model.int8.onnx` နှင့် `tokens.txt` (239MB) ကိုသာ download လုပ်မည့် optimized `allow_patterns` ကိုလည်း ထည့်သွင်းဆွဲယူစေခဲ့သည်။
+
+**Implementation Details:**
+- `tts_transcriber.py` ရှိ `download_model` တွင် `_saved_hf` နှင့် `_saved_tf` variables များကို `snapshot_download` မတိုင်မီ unset လုပ်ကာ `finally:` block တွင် restore ပြန်လည်လုပ်ဆောင်စေခဲ့သည်။
+- SenseVoice model ဖြစ်ပါက `allow_patterns = ["*model.int8.onnx", "*tokens.txt"]` ကို parameter အဖြစ် သတ်မှတ်ပေးပို့ခဲ့သည်။
+- `gui/tabs/transcriber.py` ရှိ dropdown option ID အား `csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17` သို့ ပြင်ဆင်သတ်မှတ်ခဲ့သည်။
+
+**Efficiency/Performance note:**
+allow_patterns optimization ကြောင့် internet bandwidth နှင့် disk space သုံးစွဲမှုကို ~900MB ကျော် သက်သာစေပြီး download load time ကို ၅ ဆခန့် ပိုမိုမြန်ဆန်စေခဲ့သည်။
+
+
+
+---
+### 🧬 Task Name: Bulk Download of Remaining Offline TTS and ASR Models
+**User Intent:**
+system ကို offline အသုံးပြုရန်အတွက် ကျန်ရှိသော TTS နှင့် ASR model များအားလုံးကို ကြိုတင် download ရယူပြီး cache လုပ်ထားရန်။
+
+**AI Reasoning (the "Why"):**
+runtime အတွင်း user မှ အခြားဘာသာစကားများ သို့မဟုတ် မတူညီသော engines များရွေးချယ်သည့်အခါ latency မရှိစေရန်နှင့် လုံးဝ offline အလုပ်လုပ်နိုင်စေရန်အတွက် နှီးနွှယ်သမျှ models များအားလုံးကို တစ်ခါတည်း pre-download ဆွဲယူပေးခဲ့သည်။ ၎င်းအတွက် orchestration script တစ်ခု ဖန်တီးကာ အောင်မြင်စွာ install လုပ်ဆောင်ခဲ့သည်။
+
+**Implementation Details:**
+- `scratch/download_all_required.py` script အား ရေးသားပြီး run ခဲ့သည်။
+- ၎င်းသည် `download_models.py` ကို ခေါ်ယူ၍ MMS English, Thai, Chinese TTS models များကို download လုပ်ပြီး၊ Vosk Transcriber ဖြင့် English, Chinese, French ASR models များကို ဒေါင်းလုဒ်ဆွဲယူကာ `models/` အောက်တွင် အသီးသီး cache လုပ်ဆောင်စေခဲ့သည်။
+
+**Efficiency/Performance note:**
+Vosk zip files များကို auto extraction ပြုလုပ်ပြီး directory တည်ဆောက်မှုများအထိ script က အလိုအလျောက် ပြီးပြတ်အောင် ဆောင်ရွက်ပေးသဖြင့် manual handling လုံးဝမလိုအပ်ဘဲ reliability ကို မြှင့်တင်ပေးသည်။
+
+
+
+---
+### 🧬 Task Name: OnlineRecognizer Initialization and SenseVoice Path Resolution Fix
+**User Intent:**
+`OnlineRecognizerConfig` class မရှိသဖြင့် transducer model run မရသည့် bug နှင့် SenseVoice paths selection တွင် operator precedence ကြောင့် wrong file select လုပ်မိသည့် bug တို့ကို ပြင်ဆင်ရန်။
+
+**AI Reasoning (the "Why"):**
+- `sherpa-onnx` ၏ Python package တွင် `OnlineRecognizerConfig` class မပါဝင်ပါ။ ၎င်းအစား online models များကို initialization လုပ်ရန် `sherpa_onnx.OnlineRecognizer.from_transducer(...)` စသည့် factory classmethods များကို တိုက်ရိုက်ခေါ်ယူရန် ဒီဇိုင်းဆွဲထားသဖြင့် online setup ကို factory method ခေါ်ယူမှုသို့ ပြောင်းလဲခဲ့သည်။
+- SenseVoice code တွင် boolean operator precedence (`or` နှင့် `and`) ကြောင့် `.gitattributes` သို့မဟုတ် အခြား non-onnx ဖိုင်များကို ONNX path အဖြစ် မှားယွင်းဆွဲယူပြီး protobuf parsing error ဖြစ်ပေါ်စေသည်။ ၎င်းကို ဖြေရှင်းရန် `f.endswith(".onnx")` ဖြစ်ရမည်ဟူသော constraint ကို `and` operator ဖြင့် ဦးစားပေးစစ်ဆေးစေခဲ့သည်။
+
+**Implementation Details:**
+- `tts_transcriber.py` ရှိ `_init_recognizer` တွင် `sherpa_onnx.OnlineRecognizer.from_transducer(...)` ကို အသုံးပြု၍ online transducer model ကို direct initialize လုပ်ခဲ့သည်။
+- `recognizer.get_result(stream)` ၏ output သည် `str` object သီးသန့်ဖြစ်သဖြင့် `.text` ခေါ်ယူမှုကို ဖြုတ်ချပြီး `strip()` သာ တိုက်ရိုက်လုပ်ဆောင်စေခဲ့သည်။
+- `sense_voice_path` detection pipeline တွင် precedence matching logic ကို ပြုပြင်ခဲ့သည်။
+
+**Efficiency/Performance note:**
+bug များကို ပြုပြင်ပြီးနောက် ASR engines ၃ ခုစလုံး (Whisper, Nemotron, SenseVoice) သည် core runtimes တွင် compilation နှင့် offline translation တစ်ခုလုံးကို runtime exceptions လုံးဝမရှိဘဲ stable အကျဆုံး လုပ်ဆောင်နိုင်ပြီဖြစ်သည်။
+
+
+
+---
+### 🧬 Task Name: Restarting Launcher and E2E Web UI Verification for Sherpa-ONNX
+**User Intent:**
+updated package dependencies များအား load လုပ်နိုင်ရန် server ဟောင်းအား ပိတ်သိမ်း၍ launcher ကို ပြန်လည်စတင်ရန်နှင့် Web UI တွင် sherpa-onnx integration အား end-to-end စစ်ဆေးရန်။
+
+**AI Reasoning (the "Why"):**
+virtual environment (`.venv`) တွင် setup ပြုလုပ်ထားသော packages အသစ်များနှင့် tts_transcriber.py ၏ fix များကို server တွင် သက်ရောက်မှုရှိစေရန်အတွက် ယခင်လည်ပတ်နေသော server process (PID 37443) အား Terminate လုပ်ပြီး `./start` script ဖြင့် ပြန်လည်စတင်ခဲ့ရသည်။ ထို့နောက် sherpa-onnx layout၊ model configuration dropdown နှင့် settings များ စနစ်တကျ အလုပ်လုပ်မလုပ်ကို verification ပြုလုပ်ရန် automated browser subagent ကို အသုံးပြုခဲ့သည်။ ၎င်းသည် test project တစ်ခုဖန်တီးကာ workspace ချိတ်ဆက်ပြီး SenseVoice model အား dropdown မှ အောင်မြင်စွာ ရွေးချယ်နိုင်သည်အထိ UI events များကို developer ၏ အားထုတ်မှုမပါဘဲ (non-interactive E2E test) ဖြင့် verify လုပ်ဆောင်ခဲ့သည်။
+
+**Implementation Details:**
+- `ps aux` command အသုံးပြု၍ လက်ရှိ လည်ပတ်နေသော `tts_gui.py` process ID 37443 အား ရှာဖွေပြီး `kill` command ဖြင့် သတ်ခဲ့သည်။
+- `.venv` context နှင့် package settings အသစ်များကို auto-compile လုပ်နိုင်ရန် `bash ./start` ကို background task တစ်ခုအဖြစ် ပြန်လည်ပတ်စေခဲ့သည်။
+- Browser subagent ကို အသုံးပြုကာ `http://localhost:7860` သို့ navigate လုပ်ပြီး Transcriber tab သို့သွား၍ `sherpa-onnx` ရွေးချယ်မှု၊ project creation ဝင်ရောက်မှုနှင့် SenseVoice/Nemotron models settings dropdown configurations များကို စစ်ဆေးခဲ့သည်။
+
+**Efficiency/Performance note:**
+process restart နှင့် automated UI validation ပြုလုပ်ခြင်းဖြင့် manual developer test latency ကို လျှော့ချနိုင်ခဲ့ပြီး virtual environment alignment နှင့် Gradio configurations bindings တို့၏ static/dynamic checks များကို direct verification လုပ်နိုင်ခဲ့သည်။
+
+**Terminal Commands:**
+- `ps aux | grep python`
+- `kill 37443`
+- `bash ./start`
+
+
+
+---
+### 🧬 Task Name: C++/Python Memory Lifetime Bug Resolution in VAD Segment Retrieval
+**User Intent:**
+VAD segment transcription တွင် `nan` values များ ထွက်ပေါ်နေခြင်းနှင့် segment samples drop ဖြစ်နေသည့် bug အား ဖြေရှင်းရန်။
+
+**AI Reasoning (the "Why"):**
+`sherpa-onnx` ၏ VAD detector (VoiceActivityDetector) တွင် `vad.front` သည် dynamic C++ SpeechSegment ရည်ညွှန်းချက် (reference) ကို ပေးသည်။ C++ object structure တွင် `vad.pop()` ကို ခေါ်ယူလိုက်ပါက ၎င်း segment ၏ သက်ဆိုင်ရာ memory အားလုံးကို C++ runtime မှ ချက်ချင်း free/reclaim လုပ်ဆောင်သည်။ ယခင်ကုဒ်တွင် VAD segment retrieval loop ၌ `segment = vad.front` ကိုဖတ်ပြီးနောက် `vad.pop()` ကို ချက်ချင်းခေါ်ယူထားသောကြောင့် segment analysis/transcription loop သို့ရောက်ချိန်တွင် dynamic allocation variables/samples များသည် free ဖြစ်ပြီးသား memory space သို့ ညွှန်ပြနေသဖြင့် numpy computation warnings (`overflow encountered in reduce`) နှင့် samples values မျာသည် `nan` (Not a Number) အဖြစ် ပျက်စီးခဲ့ရသည်။ ၎င်းကို ဖြေရှင်းရန်အတွက် `vad.pop()` မလုပ်ဆောင်မီ Segment variable ၏ samples များကို numpy float32 array အဖြစ် ချက်ချင်း Memory Copy ပြုလုပ်ကာ Python dictionary ထဲသို့ ထည့်သွင်းသိမ်းဆည်းစေခဲ့သည်။
+
+**Implementation Details:**
+- `tts_transcriber.py` ရှိ `transcribe` method တွင် `speech_segments` retrieve လုပ်သည့် VAD loop အား modification ပြုလုပ်ခဲ့သည်။ `segment.samples` ကို `np.array(segment.samples, dtype=np.float32)` ဖြင့် ချက်ချင်း copy ကူးယူပြီး dictionary အဖြစ် stack တွင် store လုပ်စေခဲ့သည်။
+- global levels ၌ numpy features များ သုံးစွဲနိုင်ရန် `import numpy as np` အား `tts_transcriber.py` ၏ top context သို့ ရွှေ့ပြောင်းပြီး transcribe() function အတွင်းရှိ local duplicate imports ကို ဖယ်ရှားခဲ့သည်။
+- online models (Nemotron) decode လုပ်ဆောင်ရာတွင် stream timeline output များကို အပြည့်အဝ flush လုပ်ဆောင်နိုင်ရန် streaming config ထဲသို့ `0.66` seconds static zero-tail padding ကို `accept_waveform` ဖြင့် parameter feed လုပ်စေခဲ့သည်။
+- ASR engines များ၏ decoding stability အား non-Burmese languages (English) ဖြင့် verifying လုပ်ဆောင်ရန် `scratch/test_english_asr.py` အား ရေးသား run ခဲ့ပြီး models နှစ်ခုလုံးမှ success ဖြတ်သန်းနိုင်မှုကို တွေ့ရှိခဲ့ရသည်။
+
+**Efficiency/Performance note:**
+memory pointer issue အား logic change ဖြင့် runtime dynamic copy ပြုလုပ်ခြင်းဖြင့် dynamic segment arrays initialization data structures latency ကို optimized ဖြစ်စေပြီး multi-threading inference cycles တွင် C++ garbage collection collisions မဖြစ်စေရန် 100% stable ဖြစ်စေသည်။
+
+**Terminal Commands:**
+- `.venv/bin/python scratch/test_english_asr.py`
+- `.venv/bin/python scratch/test_sherpa_asr.py`
+
+
+

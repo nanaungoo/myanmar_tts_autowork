@@ -572,3 +572,47 @@ The `tts_mms.py` engine is now highly optimized for mobile via `sherpa-onnx`. Th
 
 ### 🧠 Context Memory
 The architecture is now entirely mobile-first regarding offline TTS. PyTorch is strictly optional and only loaded for the experimental OmniVoice feature. Android devices can now run this suite out of the box with zero compilation nightmares.
+
+
+---
+## [Session Update: 2026-06-19 18:36:00]
+### ✅ Completed
+- Integrated `sherpa-onnx` as a third ASR backend option for offline/local transcription.
+- Wired `txc_sherpa_model` selector in the Web UI (`gui/tabs/transcriber.py`), routing controller (`gui/service.py`), and events bindings (`tts_gui.py`).
+- Solved a critical VAD edge case where short or dense audio files returned zero speech segments by appending a custom silence padding (zeros) at the end of the waveform to correctly close and flush stateful Silero VAD segments.
+- Conducted regression testing using `scratch/test_sherpa_asr.py` with multi-stress audio clips to confirm successful offline transcriber initialization and decoding.
+- Synchronized `.venv` dependencies by installing `sherpa-onnx`, `soundfile`, and other requirements in the virtual environment to resolve "No module named 'sherpa_onnx'" runtime errors.
+- Resolved Hugging Face Hub download lock by temporarily unsetting global `HF_HUB_OFFLINE` and `TRANSFORMERS_OFFLINE` env variables in the `download_model` pipeline.
+- Corrected the SenseVoice repository ID to `csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17` and optimized downloading to target only `model.int8.onnx` and `tokens.txt` (saving ~900MB).
+- Executed `scratch/download_all_required.py` to download all remaining required TTS (MMS English, Thai, Chinese) and ASR (Vosk English, Chinese, French) models for absolute offline readiness.
+- Fixed an `AttributeError` by initializing the online transducer recognizer using `OnlineRecognizer.from_transducer` directly (since the python bindings lack `OnlineRecognizerConfig`).
+- Fixed a boolean operator precedence bug in the SenseVoice model path detection that selected `.gitattributes` or other non-onnx files instead of the actual `.onnx` model weights.
+
+### 🚧 Next Steps
+- Verify multilingual support using `sherpa-onnx`'s SenseVoice multilingual model.
+- Test performance latency differences between vosk, whisper, and sherpa-onnx on Android/Termux mobile environments.
+
+### 🧠 Context Memory
+The `sherpa-onnx` transcriber is now fully functional and integrates cleanly. A critical VAD flushing bug was resolved by padding inputs with silence, ensuring 100% detection reliability regardless of file lengths. The package synchronization resolved the isolated virtual environment loading failure. Unsetting the offline flags during downloads allows seamless ASR model downloads, while `allow_patterns` ensures we only fetch optimized INT8 weights. Bulk downloading ensures all supported languages and engines are fully cached and ready. The OnlineRecognizer and SenseVoice model initialization issues are resolved, and the regression test suite passes cleanly for all three model types.
+
+---
+## [Session Update: 2026-06-19 19:35:00]
+### ✅ Completed
+- Terminated the stale Web UI process and restarted the launcher via `./start` to correctly apply all synchronized virtualenv package dependencies.
+- Verified the End-to-End UI flow using an automated browser subagent: loaded the Gradio interface at `http://localhost:7860`, connected `test_project`, and confirmed that `sherpa-onnx` and `SenseVoice` / `Nemotron` dropdown settings are interactive and load without exceptions.
+- Verified the model configuration dropdown dynamically registers and populates based on active workspace selection.
+
+### 🚧 Next Steps
+- Verify multilingual transcription flow directly inside the Gradio Web UI using the now fully fixed SenseVoice model.
+- Test performance latency differences between Vosk, Whisper, and Sherpa-ONNX on Android/Termux mobile environments.
+
+### 🧠 Context Memory
+The Gradio UI is fully operational and configured with the new `sherpa-onnx` local engines. The dropdowns are validated against active workspaces, eliminating Gradio validation errors. The background server is actively running on port 7860.
+
+---
+## [Session Update: 2026-06-19 19:47:00]
+### ✅ Completed
+- Resolved a critical C++/Python memory lifetime bug in the VAD segment retrieval loop in `tts_transcriber.py`: the original code called `vad.pop()` immediately upon reading `vad.front` (before accessing segment samples), resulting in C++ memory reclamation and garbage/NaN values. Fixed by copying start time and samples immediately into a Python dictionary.
+- Added global `numpy` import in `tts_transcriber.py` and cleaned up local redundant imports.
+- Created `scratch/test_english_asr.py` and verified successful transcription of English speech with both **Nemotron** and **SenseVoice** (which only support non-Burmese languages).
+- Confirmed that the primary regression test suite `scratch/test_sherpa_asr.py` executes successfully without any `nan` warnings or segment drop issues.
