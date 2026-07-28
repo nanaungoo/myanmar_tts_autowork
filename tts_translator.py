@@ -44,6 +44,8 @@ if GENAI_SDK_AVAILABLE:
     class SceneContentResult(BaseModel):
         video_prompt: str = Field(description="A high-quality cinematic prompt for an AI video generator (like Sora or Runway Gen-3). It should describe the visual action, lighting, camera movement, and mood of this specific scene based on the dialogue.")
         recap: str = Field(description="A dramatic narrative recap (storytelling style) of what happens in this scene, written in the target language (e.g., Myanmar). This should sound like a professional movie recap or audiobook narration.")
+        emotion_tags: List[str] = Field(description="A list of 3-5 emotional keywords describing the emotional progression and mood of the scene (e.g. ['tense', 'suspenseful', 'relieved']).")
+
 
 # --- VTR Professional Logic: Text Processing ---
 
@@ -369,7 +371,7 @@ class AITranslator:
             logger.error(f"❌ AI Actor Analysis Error: {e}")
             return None, str(e)
 
-    async def generate_scene_content(self, scene_id: str, lines_data: List[dict], target_lang: str = "Myanmar") -> Tuple[Optional[dict], str]:
+    async def generate_scene_content(self, scene_id: str, lines_data: List[dict], target_lang: str = "Myanmar", audio_path: Optional[str] = None) -> Tuple[Optional[dict], str]:
         """Generates cinematic video prompts and narrative recaps for a specific scene."""
         if not self.api_key: return None, "No API Key found."
         
@@ -383,21 +385,39 @@ class AITranslator:
         if GENAI_SDK_AVAILABLE and self.client:
             logger.info(f"🎞️ AI Video Prompter (SDK): Analyzing Scene {scene_id} using SDK...")
             prompt = (
-                f"You are a professional Hollywood screenwriter and cinematographer. "
+                f"You are a professional Hollywood screenwriter, audio designer, and cinematographer. "
                 f"I have a scene (Scene ID: {scene_id}) with the following dialogue and character personas:\n\n"
                 f"{script_summary}\n\n"
                 f"Total Scene Duration: {total_dur:.2f} seconds.\n\n"
-                f"Please generate a high-quality cinematic prompt for an AI video generator and a dramatic narrative recap in {target_lang}."
+                f"Please analyze both the dialogue script and the attached original scene audio to generate a high-quality cinematic prompt for an AI video generator, a dramatic narrative recap in {target_lang}, and an emotion_tags array of 3-5 keywords."
             )
+            
+            uploaded_file = None
+            if audio_path and os.path.exists(audio_path):
+                try:
+                    logger.info(f"📤 Uploading scene audio {os.path.basename(audio_path)} via Files API...")
+                    uploaded_file = await asyncio.to_thread(
+                        self.client.files.upload, file=audio_path
+                    )
+                    logger.info(f"🚀 Upload complete. Scene Audio URI: {uploaded_file.uri}")
+                except Exception as upload_err:
+                    logger.error(f"⚠️ Failed to upload scene audio: {upload_err}")
+                    uploaded_file = None
+            
             try:
                 model = self.model_name
                 if "live" in model.lower():
                     model = "gemini-3.1-flash-lite"
                 
+                contents = []
+                if uploaded_file:
+                    contents.append(uploaded_file)
+                contents.append(prompt)
+                
                 response = await asyncio.to_thread(
                     self.client.models.generate_content,
                     model=model,
-                    contents=prompt,
+                    contents=contents,
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
                         response_schema=SceneContentResult,
@@ -411,29 +431,51 @@ class AITranslator:
             except Exception as e:
                 logger.error(f"❌ Video Prompter Error (SDK): {e}")
                 return None, str(e)
-
+            finally:
+                if uploaded_file:
+                    try:
+                        logger.info(f"🗑️ Cleaning up Files API scene audio asset: {uploaded_file.name}")
+                        await asyncio.to_thread(
+                            self.client.files.delete, name=uploaded_file.name
+                        )
+                    except Exception as clean_err:
+                        logger.error(f"⚠️ Failed to clean up Files API scene audio: {clean_err}")
+        
         # 3. Fallback REST Implementation (Robust Failsafe)
         logger.info(f"🎞️ AI Video Prompter (REST Fallback): Analyzing Scene {scene_id}...")
         prompt = (
-            f"You are a professional Hollywood screenwriter and cinematographer. "
+            f"You are a professional Hollywood screenwriter, audio designer, and cinematographer. "
             f"I have a scene (Scene ID: {scene_id}) with the following dialogue and character personas:\n\n"
             f"{script_summary}\n\n"
             f"Total Scene Duration: {total_dur:.2f} seconds.\n\n"
             f"Please generate the following in a single JSON response:\n"
             f"1. 'video_prompt': A high-quality cinematic prompt for an AI video generator (like Sora or Runway Gen-3). "
-            f"It should describe the visual action, lighting, camera movement, and mood of this specific scene based on the dialogue.\n"
+            f"It should describe the visual action, lighting, camera movement, and mood of this specific scene based on the dialogue and scene audio.\n"
             f"2. 'recap': A dramatic narrative recap (storytelling style) of what happens in this scene, written in {target_lang}. "
-            f"This should sound like a professional movie recap or audiobook narration.\n\n"
+            f"This should sound like a professional movie recap or audiobook narration.\n"
+            f"3. 'emotion_tags': A JSON array of 3-5 emotional keywords describing the emotional progression and mood of the scene (e.g., ['tense', 'suspenseful', 'relieved']).\n\n"
             f"Return ONLY a clean JSON object."
         )
         
+        parts = []
+        if audio_path and os.path.exists(audio_path):
+            try:
+                import base64
+                with open(audio_path, "rb") as f:
+                    b64_audio = base64.b64encode(f.read()).decode("utf-8")
+                parts.append({"inlineData": {"mimeType": "audio/wav", "data": b64_audio}})
+                logger.info(f"💾 Encoded scene audio inline for REST fallback.")
+            except Exception as encode_err:
+                logger.error(f"Failed to encode scene audio: {encode_err}")
+        parts.append({"text": prompt})
+        
         payload = {
-            "contents": [{"parts": [{"text": prompt}]}],
+            "contents": [{"parts": parts}],
             "generationConfig": {"responseMimeType": "application/json"}
         }
         if self.system_prompt:
             payload["systemInstruction"] = {"parts": [{"text": self.system_prompt}]}
-
+            
         try:
             logger.info(f"📡 Sending request to Gemini for Scene {scene_id}...")
             response = await asyncio.to_thread(
@@ -456,7 +498,7 @@ class AITranslator:
                 clean_json = "\n".join([l for l in lines if not l.startswith("```")])
             
             scene_content = json.loads(clean_json)
-            logger.info(f"✅ Scene {scene_id} analyzed successfully.")
+            logger.info(f"✅ Scene {scene_id} analyzed successfully (REST).")
             return scene_content, "Success"
             
         except json.JSONDecodeError as e:
@@ -493,17 +535,32 @@ class AITranslator:
 
         max_retries = 5
         retry_count = 0
+        last_error = "Unknown Error"
         while retry_count < max_retries:
             try:
                 response = await self._perform_request(payload, headers)
                 
                 if response.status_code == 429:
                     retry_count += 1
+                    last_error = "429 Quota Exceeded"
                     await self._handle_429(retry_count)
                     continue
                 
                 if response.status_code in (500, 503, 504):
                     retry_count += 1
+                    last_error = f"HTTP {response.status_code} Server Error"
+                    
+                    # GRACEFUL FALLBACK: If Gemini API fails internally due to multimodal audio inlineData limits, strip it and try text-only.
+                    if self.vendor == "gemini" and "contents" in payload and isinstance(payload["contents"], list):
+                        try:
+                            parts = payload["contents"][0].get("parts", [])
+                            original_len = len(parts)
+                            payload["contents"][0]["parts"] = [p for p in parts if "inlineData" not in p]
+                            if len(payload["contents"][0]["parts"]) < original_len:
+                                logger.warning(f"⚠️ Stripped multimodal audio from payload due to HTTP {response.status_code}. Retrying as text-only...")
+                        except Exception as parse_e:
+                            pass
+                    
                     await asyncio.sleep(2 ** retry_count)
                     continue
                     
@@ -512,11 +569,12 @@ class AITranslator:
                 
             except Exception as e:
                 retry_count += 1
+                last_error = str(e)
                 if retry_count >= max_retries: 
-                    return None, str(e)
+                    return None, f"Max Retries Reached: {last_error}"
                 await asyncio.sleep(2 ** retry_count)
                 
-        return None, "Max Retries Reached"
+        return None, f"Max Retries Reached. Last issue: {last_error}"
 
     async def _wait_for_global_cooldown(self) -> None:
         wait_time = self.global_cooldown - time.time()

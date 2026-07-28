@@ -25,178 +25,17 @@ def shutdown_program():
     os._exit(0)
 
 # User Theme: Cool Dark Theme for Eye Comfort
-CSS = """
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
-
-body, .gradio-container {
-    background-color: #0b0d10 !important;
-    color: #e2e8f0 !important;
-    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
-}
-
-/* Glassmorphic Panel Cards */
-.gr-box, .gr-form, .stats-box, table, td, th, tr, textarea, input, select, .gr-input, .gr-dropdown, .tab-nav, .tabitem, .gr-panel, .dataframe { 
-    background-color: #13171e !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    color: #f1f5f9 !important;
-    border-radius: 12px !important;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25) !important;
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
-}
-
-/* Hover effects for inputs and boxes */
-textarea:focus, input:focus, select:focus, .gr-dropdown:focus {
-    border-color: #00B4D8 !important;
-    box-shadow: 0 0 0 3px rgba(0, 180, 216, 0.15) !important;
-}
-
-/* Navigation Tabs optimization */
-.tab-nav {
-    background: #0f1218 !important;
-    border-bottom: 2px solid rgba(255, 255, 255, 0.05) !important;
-    padding: 6px !important;
-    gap: 8px !important;
-}
-
-.tab-nav button {
-    border-radius: 8px !important;
-    font-weight: 600 !important;
-    letter-spacing: 0.3px !important;
-    padding: 10px 16px !important;
-    color: #94a3b8 !important;
-    border: none !important;
-    transition: all 0.2s ease !important;
-}
-
-.tab-nav button.selected {
-    background: linear-gradient(135deg, #7209b7 0%, #3f37c9 100%) !important;
-    color: #ffffff !important;
-    box-shadow: 0 4px 15px rgba(114, 9, 183, 0.35) !important;
-}
-
-.tab-nav button:hover:not(.selected) {
-    background: rgba(255, 255, 255, 0.05) !important;
-    color: #f1f5f9 !important;
-}
-
-/* Premium Neon Typography */
-h1, h2, h3, label, .gr-form-label { 
-    color: #00f5d4 !important; 
-    font-weight: 700 !important; 
-    letter-spacing: -0.2px !important;
-}
-
-h1 {
-    font-size: 2.2rem !important;
-    background: linear-gradient(135deg, #00f5d4 0%, #00b4d8 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    text-align: center !important;
-    margin-bottom: 25px !important;
-    font-weight: 800 !important;
-}
-
-/* Glassmorphic Top Panel Wrapper */
-.gr-group {
-    background: linear-gradient(135deg, rgba(15, 18, 24, 0.7) 0%, rgba(20, 25, 35, 0.7) 100%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    border-radius: 16px !important;
-    padding: 18px !important;
-    backdrop-filter: blur(12px) !important;
-    margin-bottom: 24px !important;
-}
-
-/* Premium Buttons Styling */
-.primary-btn, .mobile-btn {
-    background: linear-gradient(135deg, #00b4d8 0%, #0077b6 100%) !important;
-    color: #ffffff !important;
-    border: none !important;
-    font-weight: bold !important;
-    border-radius: 10px !important;
-    padding: 12px 24px !important;
-    box-shadow: 0 4px 15px rgba(0, 180, 216, 0.25) !important;
-    cursor: pointer !important;
-    transition: all 0.25s ease !important;
-}
-
-.primary-btn:hover, .mobile-btn:hover {
-    transform: translateY(-1.5px) !important;
-    box-shadow: 0 6px 20px rgba(0, 180, 216, 0.4) !important;
-    filter: brightness(1.1) !important;
-}
-
-/* Secondary Button styling */
-.secondary-btn, button.secondary {
-    background: rgba(255, 255, 255, 0.06) !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
-    color: #e2e8f0 !important;
-    border-radius: 10px !important;
-    font-weight: 600 !important;
-    transition: all 0.2s ease !important;
-}
-
-.secondary-btn:hover, button.secondary:hover {
-    background: rgba(255, 255, 255, 0.1) !important;
-    border-color: rgba(255, 255, 255, 0.2) !important;
-}
-
-/* Danger Button styling */
-button.stop {
-    background: linear-gradient(135deg, #f72585 0%, #b5179e 100%) !important;
-    color: #ffffff !important;
-    border: none !important;
-    border-radius: 10px !important;
-    font-weight: bold !important;
-    box-shadow: 0 4px 15px rgba(247, 37, 133, 0.25) !important;
-}
-
-button.stop:hover {
-    transform: translateY(-1.5px) !important;
-    box-shadow: 0 6px 20px rgba(247, 37, 133, 0.4) !important;
-    filter: brightness(1.1) !important;
-}
-
-/* Accent status indicators */
-.status-green { color: #00F5D4 !important; font-weight: bold !important; }
-.status-yellow { color: #ffb703 !important; font-weight: bold !important; }
-.status-red { color: #f72585 !important; font-weight: bold !important; }
-
-/* Table enhancements */
-table th, .dataframe th {
-    background-color: #1a1e27 !important;
-    color: #00f5d4 !important;
-    font-weight: bold !important;
-    border-bottom: 2px solid rgba(255, 255, 255, 0.1) !important;
-    resize: horizontal !important;
-    overflow: auto !important;
-    min-width: 50px !important;
-}
-
-tr:nth-child(even) { background-color: rgba(255, 255, 255, 0.02) !important; }
-
-/* File Uploader box optimization */
-.gr-file {
-    min-height: 80px !important;
-    border: 2px dashed rgba(255, 255, 255, 0.15) !important;
-    background: rgba(0, 0, 0, 0.2) !important;
-}
-
-.gr-file:hover {
-    border-color: #00f5d4 !important;
-}
-
-/* Disable default footer */
-footer { display: none !important; }
-"""
+from gui.theme import CSS
 
 def create_ui():
     import gradio as gr
     import numpy as np
     import pandas as pd
     from tts_orchestrator import segment_text, get_engine, synthesize_segment
-    from tts_utils import write_wav, read_input_file, History, change_speed, mix_audio, parse_srt, convert_to_mp3, shift_pitch, is_online
+    from tts_utils import write_wav, read_input_file, History, change_speed, mix_audio, parse_srt, convert_to_mp3, shift_pitch, is_online, OUTPUT_DIR
     from tts_diagnostic import run_diagnostic
     from tts_translator import auto_translate_srt
+    from gui.service import TTSService
 
     # Ensure directories exist
     os.makedirs("./recaps", exist_ok=True)
@@ -227,3461 +66,7 @@ def create_ui():
 
     ALL_VOICES     = HYBRID_VOICES  # default shown in UI
 
-    class TTSService:
-        def __init__(self):
-            from tts_db import DatabaseManager
-            self.db = DatabaseManager()
-            self.output_dir = "tts_output"
-            os.makedirs(self.output_dir, exist_ok=True)
-            self.history = History()
-            self.onnx_engine = None
-            self.current_project_id = None
-            self.current_srt_entries = []
-            self.voice_map = {} 
-            self.pitch_map = {}
-            self.text_map = {}      
-            self.volume_map = {}    
-            self.speed_map = {}    
-            self.start_map = {}
-            self.duration_map = {}
-            self.ref_audio_map = {}
-            self.scene_map = {}
-            self.voice_persona_map = {}
-            self.temp_persona_mapping = {}
-            self.last_detected_profiles = None
-            self.speaker_map = {}   
-            self.source_text_cache = {} # Hidden cache for pure text
-            self.strip_speakers = True
-            self.engine_mode = "Hybrid"
-            self.api_key = self._load_api_key()
-            self.last_quick_file = None
-            self.last_quick_text = None
-            self.undo_stack = []
-            
-        def _load_api_key(self) -> str:
-            key = ""
-            try:
-                # 1. Try local .env (using python-dotenv)
-                key = os.environ.get("GEMINI_API_KEY", "")
-                
-                # 2. If empty, try to find the VTR .env file (Fallback)
-                if not key:
-                    vtr_env = "/home/nanaungoo/project/vtr/.env"
-                    if os.path.exists(vtr_env):
-                        with open(vtr_env, "r") as f:
-                            for line in f:
-                                if "GEMINI_API_KEY=" in line and not line.strip().startswith("#"):
-                                    key = line.split("=")[1].strip()
-                                    # Inject into environment for the session
-                                    os.environ["GEMINI_API_KEY"] = key
-                                    break
-            except: pass
-            return key
-            
-        def get_history_data(self) -> pd.DataFrame:
-            entries = self.history.entries[::-1]
-            if not entries: return pd.DataFrame(columns=["Time", "Text", "Dur", "File"])
-            data = [[e['timestamp'].split('T')[1].split('.')[0], e['text'][:50], f"{e.get('duration', 0)}s", os.path.basename(e.get('output', 'none'))] for e in entries]
-            return pd.DataFrame(data, columns=["Time", "Text", "Dur", "File"])
-
-        def get_status(self) -> str:
-            diag = run_diagnostic()
-            from tts_utils import is_online
-            net_status = "🟢 Online" if is_online() else "🔴 Offline"
-            status_text = f"### {net_status} | {diag['Connectivity']} | {diag['Mya Model Status']}\n"
-            status_text += f"**Recommendation:** {diag['Recommendation']}\n\n"
-            status_text += "| Service | Status |\n|---|---|\n"
-            for k, v in diag.items():
-                if k not in ["Connectivity", "Mya Model Status", "Recommendation"]:
-                    status_text += f"| {k} | {v} |\n"
-            return status_text
-
-        def on_srt_upload(self, file_obj: Any) -> Tuple[gr.update, Optional[pd.DataFrame], gr.update, str]:
-            if file_obj is None or not file_obj.name.lower().endswith(".srt"):
-                return gr.update(visible=False), None, gr.update(choices=[]), "No file."
-            entries = parse_srt(file_obj.name)
-            self.current_srt_entries = entries
-            default_voice = HYBRID_VOICES[0]
-            self.voice_map = {i: default_voice for i in range(len(entries))}
-            self.pitch_map = {i: 0 for i in range(len(entries))}
-            self.source_text_cache = {i: e['text'] for i, e in enumerate(entries)}
-            self.text_map = {i: e['text'] for i, e in enumerate(entries)}
-            self.ref_audio_map = {i: None for i in range(len(entries))}
-            self.scene_map = {i: "" for i in range(len(entries))}
-            self.voice_persona_map = {i: "" for i in range(len(entries))}
-            self.start_map = {i: e['start_sec'] for i, e in enumerate(entries)}
-            self.duration_map = {i: e['duration_sec'] for i, e in enumerate(entries)}
-            self.volume_map = {i: 1.0 for i in range(len(entries))}
-            
-            data = [[i+1, e['start_sec'], e['duration_sec'], self.text_map[i], default_voice, 0, 1.0, 1.0, "", "", ""] for i, e in enumerate(entries)]
-            choices = [f"L{i+1}: {self.text_map[i][:25]}" for i, e in enumerate(entries)]
-            df = pd.DataFrame(data, columns=["Line", "Start", "Dur", "Text", "Voice", "Pitch", "Vol", "Speed", "RefAudio", "Scene", "Persona"])
-            return gr.update(visible=True), df, gr.update(choices=choices, value=choices[0] if choices else None), f"✅ Loaded {len(entries)} lines."
-
-        def apply_voice_assignment(self, current_df: pd.DataFrame, line_idx_str: str, new_voice: str, new_pitch: int, new_start: float, new_dur: float, new_text: str, new_vol: float, new_speed: float, new_ref: Optional[str] = None, new_persona: str = "") -> Tuple[pd.DataFrame, str]:
-            if not line_idx_str or current_df is None: return current_df, "Error: Select line."
-            try:
-                idx = int(line_idx_str.split(":")[0][1:]) - 1
-                self.voice_map[idx]  = new_voice
-                self.pitch_map[idx]  = int(new_pitch)
-                self.start_map[idx]  = float(new_start)
-                self.duration_map[idx] = float(new_dur)
-                self.text_map[idx]   = new_text
-                self.volume_map[idx] = float(new_vol)
-                self.speed_map[idx]  = float(new_speed)
-                self.ref_audio_map[idx] = new_ref
-                self.voice_persona_map[idx] = new_persona
-                
-                current_df.at[idx, "Voice"] = new_voice
-                current_df.at[idx, "Pitch"] = int(new_pitch)
-                current_df.at[idx, "Start"] = float(new_start)
-                current_df.at[idx, "Dur"]   = float(new_dur)
-                current_df.at[idx, "Text"]  = new_text
-                current_df.at[idx, "Vol"]   = float(new_vol)
-                current_df.at[idx, "Speed"] = float(new_speed)
-                current_df.at[idx, "RefAudio"] = new_ref if new_ref else ""
-                current_df.at[idx, "Persona"] = new_persona
-                
-                # Update Scene ID if provided
-                if "Scene" in current_df.columns:
-                    scene_id = current_df.at[idx, "Scene"]
-                    self.scene_map[idx] = scene_id
-                
-                # Update source text cache if edited
-                if self.source_text_cache.get(idx) != new_text:
-                    self.source_text_cache[idx] = new_text
-                
-                return current_df, f"✅ Line {idx+1} Updated"
-            except Exception as e: return current_df, f"Error: {e}"
-
-        def get_dubbed_audio_path(self, idx: int) -> Optional[str]:
-            if not self.current_project_id:
-                return None
-            dubbed_candidates = [
-                # AI-First segments (0-indexed)
-                os.path.join(self.output_dir, f"ai_first_{self.current_project_id}", "segments", f"seg_{idx:04d}.wav"),
-                # AI-First segments (1-indexed)
-                os.path.join(self.output_dir, f"ai_first_{self.current_project_id}", "segments", f"seg_{idx+1:04d}.wav"),
-                # Standard segments (0-indexed)
-                os.path.join(self.output_dir, "projects", f"proj_{self.current_project_id}", f"seg_{idx:04d}.wav"),
-                # Standard segments (1-indexed)
-                os.path.join(self.output_dir, "projects", f"proj_{self.current_project_id}", f"seg_{idx+1:04d}.wav"),
-            ]
-            for path in dubbed_candidates:
-                if os.path.exists(path):
-                    return path
-            return None
-
-        def on_line_selection(self, line_idx_str: str, current_df: pd.DataFrame) -> Tuple[str, int, int, float, float, str, float, float, Optional[str], str, Optional[str], str]:
-            if not line_idx_str or current_df is None: return HYBRID_VOICES[0], 0, 0, 0.0, 1.0, "", 1.0, 1.0, None, "", None, ""
-            try:
-                idx = int(line_idx_str.split(":")[0][1:]) - 1
-                row = current_df.iloc[idx]
-                ref = row.get("RefAudio")
-                if not ref or (isinstance(ref, float) and np.isnan(ref)): ref = None
-                
-                dubbed_path = self.get_dubbed_audio_path(idx)
-                
-                as_spoken_val = getattr(self, 'as_spoken_map', {}).get(idx, "")
-                if not as_spoken_val or as_spoken_val.strip() in ("", "-", "(Not rendered)"):
-                    as_spoken_val = str(row.get("As-Spoken", "")) if "As-Spoken" in row else ""
-                
-                target_script_text = as_spoken_val
-                if not target_script_text or target_script_text.strip() in ("", "-", "(Not rendered)"):
-                    target_script_text = row["Text"] if "Text" in row else row.get("Myanmar Text", "")
-                
-                return (
-                    row["Voice"], 
-                    int(row["Pitch"]), 
-                    int(row["Pitch"]), 
-                    float(row["Start"]), 
-                    float(row["Dur"]), 
-                    target_script_text,
-                    float(row.get("Vol", 1.0)),
-                    float(row.get("Speed", 1.0)),
-                    ref,
-                    str(row.get("Persona", "")),
-                    dubbed_path,
-                    as_spoken_val
-                )
-            except: return HYBRID_VOICES[0], 0, 0, 0.0, 1.0, "", 1.0, 1.0, None, "", None, ""
-
-        def export_srt(self, current_df: pd.DataFrame) -> Tuple[Optional[str], str]:
-            from tts_utils import write_srt
-            if current_df is None: return None, "No data."
-            entries = []
-            for i, row in current_df.iterrows():
-                entries.append({
-                    "start_sec": float(row["Start"]),
-                    "duration_sec": float(row["Dur"]),
-                    "text": str(row["Text"])
-                })
-            path = os.path.join(self.output_dir, f"edited_{int(time.time())}.srt")
-            write_srt(entries, path)
-            return path, f"💾 Exported: {os.path.basename(path)}"
-
-        def get_voice_type(self, persona: str) -> str:
-            p = persona.lower()
-            if "nilar" in p: return "female"
-            if "thiha" in p: return "male"
-            if "mms" in p:   return "offline"
-            # Cinematic/AI voices are online
-            cinematic_names = ["puff", "puck", "charis", "charon", "kore", "fenris", "fenrir", "aoide", "aoede"]
-            if any(v in p for v in cinematic_names):
-                return "online"
-            return "default"
-
-        def get_voice_label(self, voice_type: str, engine_mode: str) -> str:
-            mode = engine_mode.lower().split()[0]
-            if mode in ("offline", "espeak") or voice_type == "offline":
-                return "MMS-TTS 💾 Offline"
-            if voice_type == "female": return "Nilar 🌐 Online"
-            if voice_type == "male":   return "Thiha 🌐 Online"
-            return "Nilar 🌐 Online (Default)"
-
-        def auto_assign_speakers(self, current_df: pd.DataFrame, mode: str) -> Tuple[pd.DataFrame, str]:
-            if not self.speaker_map: return current_df, "⚠️ No speakers detected."
-            m = mode.split()[0].lower()
-            voices = CINEMATIC_VOICES if m == "cinematic" else ONLINE_VOICES
-            unique_speakers = sorted(list(set(self.speaker_map.values())))
-            spk_to_voice = {spk: voices[idx % len(voices)] for idx, spk in enumerate(unique_speakers)}
-            for i in range(len(current_df)):
-                if i in self.speaker_map:
-                    v = spk_to_voice[self.speaker_map[i]]
-                    self.voice_map[i] = v
-                    current_df.at[i, "Voice"] = v
-            return current_df, f"✅ Assigned {len(unique_speakers)} speakers."
-            
-        def reset_studio_state(self, df: pd.DataFrame) -> Tuple[pd.DataFrame, str]:
-            """Resets all line settings to defaults."""
-            if df is None: return pd.DataFrame(), "No data."
-            new_df = df.copy()
-            new_df["Voice"] = HYBRID_VOICES[0]
-            new_df["Pitch"] = 0
-            new_df["Vol"] = 1.0
-            new_df["Speed"] = 1.0
-            if "Persona" in new_df.columns: new_df["Persona"] = ""
-            
-            for i in range(len(new_df)):
-                self.voice_map[i] = HYBRID_VOICES[0]
-                self.pitch_map[i] = 0
-                self.volume_map[i] = 1.0
-                self.speed_map[i] = 1.0
-                self.voice_persona_map[i] = ""
-            return new_df, "🔄 All lines reset to defaults."
-
-        def save_project(self, current_df: Optional[pd.DataFrame] = None, project_name: Optional[str] = None) -> Tuple[str, str]:
-            import json
-            
-            if current_df is not None:
-                for i, row in current_df.iterrows():
-                    if "Voice" in row: self.voice_map[i] = row["Voice"]
-                    if "Pitch" in row: self.pitch_map[i] = int(row["Pitch"])
-                    if "Text" in row: self.text_map[i] = row["Text"]
-                    if "Vol" in row: self.volume_map[i] = float(row["Vol"])
-                    if "Speed" in row: self.speed_map[i] = float(row["Speed"])
-                    if "Start" in row: self.start_map[i] = float(row["Start"])
-                    if "Dur" in row: self.duration_map[i] = float(row["Dur"])
-                    if "RefAudio" in row: self.ref_audio_map[i] = row["RefAudio"]
-                    if "Scene" in row: self.scene_map[i] = row["Scene"]
-                    if "Persona" in row: self.voice_persona_map[i] = row["Persona"]
-
-            if not project_name: project_name = f"Project_{int(time.time())}"
-            
-            project = {
-                "name": project_name,
-                "voices": self.voice_map, 
-                "pitches": self.pitch_map, 
-                "texts": self.text_map, 
-                "volumes": self.volume_map,
-                "speeds": self.speed_map
-            }
-            path = os.path.join(self.output_dir, f"{project_name}.json")
-            with open(path, "w", encoding="utf-8") as f: json.dump(project, f, ensure_ascii=False, indent=2)
-            
-            if self.current_project_id is None:
-                self.current_project_id = self.db.create_project(project_name)
-            
-            lines_data = []
-            if self.voice_map:
-                max_idx = max(self.voice_map.keys())
-                for i in range(max_idx + 1):
-                    lines_data.append({
-                        "text": self.text_map.get(i, ""),
-                        "voice": self.voice_map.get(i, ""),
-                        "pitch": self.pitch_map.get(i, 0),
-                        "volume": self.volume_map.get(i, 1.0),
-                        "speed": self.speed_map.get(i, 1.0),
-                        "start_sec": self.start_map.get(i, 0.0), 
-                        "duration_sec": self.duration_map.get(i, 1.0),
-                        "ref_audio": self.ref_audio_map.get(i, ""),
-                        "scene_id": getattr(self, 'scene_map', {}).get(i, ""),
-                        "persona": getattr(self, 'voice_persona_map', {}).get(i, ""),
-                        "source_text": self.source_text_cache.get(i, self.text_map.get(i, ""))
-                    })
-            
-            self.db.save_project_state(self.current_project_id, lines_data)
-            
-            return path, f"💾 Saved to DB & {os.path.basename(path)}"
-
-        def bulk_link_prosody(self, current_df: pd.DataFrame, files: List[Any]) -> Tuple[pd.DataFrame, str]:
-            if current_df is None or not files: return current_df, "❌ No project or files."
-            
-            logger.info(f"🔗 Bulk Linker: Processing {len(files)} files...")
-            
-            if self.current_project_id is None:
-                self.save_project(f"Draft_Project_{int(time.time())}")
-                logger.info(f"✨ Auto-created project {self.current_project_id} for bulk linking.")
-
-            import shutil
-            assets_dir = os.path.join("projects", str(self.current_project_id), "prosody_refs")
-            os.makedirs(assets_dir, exist_ok=True)
-            
-            linked_count = 0
-            for f in files:
-                full_name = getattr(f, "orig_name", os.path.basename(f.name))
-                logger.debug(f"🔍 Checking file: {full_name}")
-                
-                match = re.search(r'(?:L|Line)\s*(\d+)', full_name, re.I)
-                if not match:
-                    match = re.search(r'(?:_|\s|^)(\d+)(?:\.|$)', full_name)
-                
-                if match:
-                    line_num = int(match.group(1))
-                    idx = line_num - 1
-                    if 0 <= idx < len(current_df):
-                        dest = os.path.join(assets_dir, full_name)
-                        shutil.copy(f.name, dest)
-                        self.ref_audio_map[idx] = dest
-                        current_df.at[idx, "RefAudio"] = dest
-                        linked_count += 1
-                        logger.info(f"✅ Linked '{full_name}' to Line {line_num}")
-                    else:
-                        logger.warning(f"⚠️ Line {line_num} out of range for current project (Max: {len(current_df)})")
-                else:
-                    logger.warning(f"❓ Could not find line number in: {full_name}")
-            
-            self.save_project(f"Project_{self.current_project_id}")
-            logger.info(f"🏁 Bulk linking complete. {linked_count} files linked.")
-            
-            msg = f"🔗 Successfully linked {linked_count} / {len(files)} files."
-            if linked_count == 0:
-                msg = "❌ No matching files found. Check your filenames (e.g. 1.wav, L2.wav)."
-            
-            return gr.update(value=current_df), msg
-
-        def load_project(self, file_obj: Any, current_df: pd.DataFrame) -> Tuple[pd.DataFrame, str]:
-            import json
-            if file_obj is None: return current_df, "❌ No file."
-            try:
-                with open(file_obj.name, "r", encoding="utf-8") as f: proj = json.load(f)
-                self.voice_map = {int(k): v for k, v in proj.get("voices", {}).items()}
-                self.pitch_map = {int(k): v for k, v in proj.get("pitches", {}).items()}
-                self.text_map  = {int(k): v for k, v in proj.get("texts", {}).items()}
-                self.volume_map = {int(k): v for k, v in proj.get("volumes", {}).items()}
-                
-                if current_df is not None:
-                    for i in range(len(current_df)):
-                        if i in self.voice_map: current_df.at[i, "Voice"] = self.voice_map[i]
-                        if i in self.pitch_map: current_df.at[i, "Pitch"] = self.pitch_map[i]
-                        if i in self.text_map:  current_df.at[i, "Text"]  = self.text_map[i]
-                        if i in self.volume_map: current_df.at[i, "Vol"]  = self.volume_map[i]
-                
-                return current_df, f"📂 Loaded: {proj.get('name', 'Project')}"
-            except Exception as e: return current_df, f"❌ Error: {e}"
-
-        def list_db_projects(self):
-            projects = self.db.list_projects()
-            if not projects: return "No projects in database.", gr.update(choices=[])
-            text = "### 🗄️ Database Projects\n\n| ID | Name | Last Updated |\n|---|---|---|\n"
-            choices = []
-            for p in projects:
-                text += f"| {p[0]} | {p[1]} | {p[2]} |\n"
-                choices.append(f"#{p[0]}: {p[1]}")
-            return text, gr.update(choices=choices)
-
-        def save_quick_tts_to_db(self, project_name, voice, fmt):
-            if not project_name or not project_name.strip():
-                return "❌ Please enter a project name.", *[gr.update()]*9
-            if not getattr(self, "last_quick_file", None) or not os.path.exists(self.last_quick_file):
-                return "❌ No quick audio generated yet or file missing.", *[gr.update()]*9
-            
-            try:
-                # 1. Determine duration of the generated audio
-                from scipy.io import wavfile
-                duration = 5.0
-                if self.last_quick_file.endswith(".wav"):
-                    try:
-                        sr, wav_data = wavfile.read(self.last_quick_file)
-                        duration = len(wav_data) / sr
-                    except Exception as e:
-                        logger.error(f"Error reading wav duration: {e}")
-                
-                # 2. Create database project
-                pid = self.db.create_project(project_name.strip())
-                
-                # 3. Create single line entry (natural defaults)
-                lines = [{
-                    "line_id": "L1",
-                    "line_index": 0,
-                    "start_sec": 0.0,
-                    "duration_sec": round(duration, 2),
-                    "text": getattr(self, "last_quick_text", "မင်္ဂလာပါ"),
-                    "voice": voice,
-                    "pitch": 0,
-                    "volume": 100,
-                    "speed": 1.0,
-                    "ref_audio": "",
-                    "scene_id": "Scene 1",
-                    "persona": "Neutral & Professional"
-                }]
-                
-                # 4. Save to DB
-                self.db.save_project_state(pid, lines)
-                logger.info(f"💾 Saved Quick TTS track as Database Project #{pid}: {project_name}")
-                
-                # 5. Get updated choices list
-                db_text, db_upd = self.list_db_projects()
-                choices = db_upd.get("choices", [])
-                
-                return (
-                    f"✅ Successfully saved project #{pid} '{project_name}' to SQLite database!",
-                    gr.update(choices=choices, value=f"#{pid}: {project_name.strip()}"), # db_proj_list
-                    gr.update(choices=choices), # q_proj_list
-                    gr.update(choices=choices), # t_proj_list
-                    gr.update(choices=choices), # trl_proj_list
-                    gr.update(choices=choices), # std_proj_list
-                    gr.update(choices=choices), # aia_proj_list
-                    gr.update(choices=choices), # p_proj_list
-                    gr.update(choices=choices)  # vp_proj_list
-                )
-            except Exception as e:
-                logger.error(f"Error saving quick tts to DB: {e}")
-                return f"❌ Error saving to database: {e}", *[gr.update()]*9
-
-        def load_from_db(self, project_choice: str, current_df: Optional[pd.DataFrame] = None) -> Tuple[pd.DataFrame, str, gr.update, gr.update]:
-            if not project_choice: 
-                return current_df if current_df is not None else pd.DataFrame(), "❌ Select a project.", gr.update(), gr.update()
-            try:
-                pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
-                if not data: 
-                    return current_df if current_df is not None else pd.DataFrame(), "❌ Project not found.", gr.update(), gr.update()
-                
-                self.current_project_id = pid
-                lines = data["lines"]
-                self.voice_map = {i: l["voice"] for i, l in enumerate(lines)}
-                self.pitch_map = {i: l["pitch"] for i, l in enumerate(lines)}
-                self.text_map  = {i: l["text"] for i, l in enumerate(lines)}
-                self.volume_map = {i: l["volume"] for i, l in enumerate(lines)}
-                self.speed_map = {i: l.get("speed", 1.0) for i, l in enumerate(lines)}
-                self.start_map = {i: l["start_sec"] for i, l in enumerate(lines)}
-                self.duration_map = {i: l["duration_sec"] for i, l in enumerate(lines)}
-                self.ref_audio_map = {i: l.get("ref_audio", "") for i, l in enumerate(lines)}
-                self.scene_map = {i: l.get("scene_id", "") for i, l in enumerate(lines)}
-                self.voice_persona_map = {i: l.get("persona", "") for i, l in enumerate(lines)}
-                
-                new_data = []
-                for i, l in enumerate(lines):
-                    new_data.append([
-                        f"L{i+1}", l["start_sec"], l["duration_sec"], l.get("speed", 1.0), l["pitch"], l["volume"],
-                        l["text"], l["voice"], l.get("scene_id", "")
-                    ])
-                
-                df = pd.DataFrame(new_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
-                choices = [f"L{i+1}: {l['text'][:25]}" for i, l in enumerate(lines)]
-                
-                # Restore Prompter Data
-                p_df, p_status, p_audio = self.load_prompter_data(pid)
-                
-                return (
-                    df, 
-                    f"✅ Loaded Project: {data['name']}\n{p_status}", 
-                    gr.update(choices=choices, value=choices[0] if choices else None), 
-                    gr.update(visible=True),
-                    p_df if p_df is not None else pd.DataFrame(columns=["Scene", "AI Video Prompt", "AI Narrative Recap"]),
-                    p_audio
-                )
-            except Exception as e: 
-                logger.error(f"Failed to load project: {e}")
-                return (
-                    current_df if current_df is not None else pd.DataFrame(), 
-                    f"❌ Load Error: {e}", 
-                    gr.update(), 
-                    gr.update(),
-                    pd.DataFrame(columns=["Scene", "AI Video Prompt", "AI Narrative Recap"]),
-                    None
-                )
-
-        def create_new_project_workspace(self, project_name: str, initial_text: str = "မင်္ဂလာပါ") -> Tuple[
-            str, gr.update, gr.update, gr.update, gr.update, gr.update, gr.update, gr.update, gr.update, gr.update
-        ]:
-            if not project_name or not project_name.strip():
-                return "❌ Please enter a project name.", *[gr.update()]*9
-            
-            name = project_name.strip()
-            
-            # Check if name is already present
-            existing_projects = self.db.list_projects()
-            for p in existing_projects:
-                if p[1] == name:
-                    return f"❌ A project named '{name}' already exists.", *[gr.update()]*9
-            
-            try:
-                pid = self.db.create_project(name)
-                
-                # Initial default line so that the project is not empty and works nicely across all tabs
-                lines = [{
-                    "line_id": "L1",
-                    "line_index": 0,
-                    "start_sec": 0.0,
-                    "duration_sec": 5.0,
-                    "text": initial_text.strip() if initial_text.strip() else "မင်္ဂလာပါ။",
-                    "voice": HYBRID_VOICES[0],
-                    "pitch": 0,
-                    "volume": 1.0,
-                    "speed": 1.0,
-                    "ref_audio": "",
-                    "scene_id": "Scene 1",
-                    "persona": "Neutral & Professional"
-                }]
-                
-                self.db.save_project_state(pid, lines)
-                logger.info(f"🆕 Created new project workspace #{pid}: {name}")
-                
-                # Get updated dropdown list
-                _, db_upd = self.list_db_projects()
-                new_choice = f"#{pid}: {name}"
-                
-                upd = gr.update(choices=db_upd.get("choices", []), value=new_choice)
-                return f"✅ Project '{name}' created successfully! Click CONNECT WORKSPACE to load it.", upd, upd, upd, upd, upd, upd, upd, upd, upd
-            except Exception as e:
-                logger.error(f"Failed to create new project: {e}")
-                return f"❌ Failed to create project: {e}", *[gr.update()]*9
-
-        def connect_global_workspace(self, project_choice: str) -> Tuple[
-            str,
-            Optional[str], pd.DataFrame, gr.update,
-            pd.DataFrame, gr.update,
-            pd.DataFrame, pd.DataFrame, gr.update,
-            pd.DataFrame, gr.update,
-            pd.DataFrame, gr.update, gr.update, pd.DataFrame, Optional[str],
-            pd.DataFrame
-        ]:
-            """
-            Connects all tabs to the selected project workspace in one database load query.
-            Populates:
-            1. Transcriber (Source file path, Transcription DataFrame, panel visibility)
-            2. Translator (Translation DataFrame, panel visibility)
-            3. AI-Auto (Character registry DataFrame, Review DataFrame, panel visibility)
-            4. Standard Studio (Timeline DataFrame, panel visibility)
-            5. Dubbing Studio (Mastering Timeline DataFrame, line selector dropdown, panel visibility, Prompter DataFrame, Recap audio)
-            """
-            empty_txc = pd.DataFrame(columns=["Line", "Start", "Dur", "Transcription"])
-            empty_trl = pd.DataFrame(columns=["Line", "Original Text", "Myanmar Translation"])
-            empty_char = pd.DataFrame(columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-            empty_rev = pd.DataFrame(columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-            empty_std = pd.DataFrame(columns=["Line", "Text", "Voice", "Pitch", "Vol", "Start", "Dur"])
-            empty_srt = pd.DataFrame(columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
-            empty_prompter_srt = pd.DataFrame(columns=["Scene", "Line", "Text", "Persona", "Start", "Dur", "Voice"])
-            empty_prompter = pd.DataFrame(columns=["Scene", "AI Video Prompt", "AI Narrative Recap"])
-            
-            if not project_choice:
-                return (
-                    "❌ Please select a project workspace first.",
-                    None, empty_txc, gr.update(visible=False),
-                    empty_trl, gr.update(visible=False),
-                    empty_char, empty_rev, gr.update(visible=False),
-                    empty_std, gr.update(visible=False),
-                    empty_srt, gr.update(choices=[], value=None), gr.update(visible=False), empty_prompter, None,
-                    empty_prompter_srt
-                )
-                
-            try:
-                pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
-                if not data:
-                    return (
-                        "❌ Project workspace not found.",
-                        None, empty_txc, gr.update(visible=False),
-                        empty_trl, gr.update(visible=False),
-                        empty_char, empty_rev, gr.update(visible=False),
-                        empty_std, gr.update(visible=False),
-                        empty_srt, gr.update(choices=[], value=None), gr.update(visible=False), empty_prompter, None,
-                        empty_prompter_srt
-                    )
-                
-                self.current_project_id = pid
-                lines = data.get("lines", [])
-                source = data.get("source_file")
-                
-                # 1. Transcriber Load
-                txc_rows = []
-                for i, l in enumerate(lines):
-                    txc_rows.append([i+1, f"{l.get('start_sec', 0):.2f}s", f"{l.get('duration_sec', 0):.2f}s", l.get("text", "")])
-                txc_df = pd.DataFrame(txc_rows, columns=["Line", "Start", "Dur", "Transcription"])
-                txc_source = source if source and os.path.exists(source) else None
-                
-                # 2. Translator Load
-                trl_rows = []
-                for i, l in enumerate(lines):
-                    trl_rows.append([i+1, l.get("text", ""), l.get("text", "")])
-                trl_df = pd.DataFrame(trl_rows, columns=["Line", "Original Text", "Myanmar Translation"])
-                
-                # 3. AI-Auto Load
-                chars = self.db.get_character_registry(pid)
-                char_data = []
-                for c in chars:
-                    c_line_ids = c.get("line_ids", [])
-                    if isinstance(c_line_ids, str):
-                        try:
-                            c_line_ids = json.loads(c_line_ids)
-                        except Exception:
-                            c_line_ids = []
-                    c_line_ids = c_line_ids or []
-                    char_data.append([
-                        str(c.get("character_name", "") or ""),
-                        str(c.get("gender", "") or "Unknown"),
-                        str(c.get("voice_name", "") or "Kore"),
-                        str(c.get("persona", "") or ""),
-                        int(len(c_line_ids))
-                    ])
-                char_df = pd.DataFrame(char_data, columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-                
-                review_data = []
-                for i, l in enumerate(lines):
-                    char_name = "Narrator"
-                    assigned_voice = str(l.get("voice", "") or "Kore")
-                    for c in chars:
-                        try:
-                            c_line_ids = c.get("line_ids", [])
-                            if isinstance(c_line_ids, str):
-                                c_line_ids = json.loads(c_line_ids)
-                            c_line_ids = c_line_ids or []
-                            if i in c_line_ids:
-                                char_name = str(c.get("character_name", "Narrator") or "Narrator")
-                                assigned_voice = str(c.get("voice_name", "Kore") or "Kore")
-                                break
-                        except Exception:
-                            pass
-                    review_data.append([
-                        False, f"L{i+1}", float(l.get("start_sec", 0.0) or 0.0), float(l.get("duration_sec", 0.0) or 0.0),
-                        assigned_voice, char_name, str(l.get("text", "") or ""), str(l.get("as_spoken_text", "") or ""), 1.0, "Ready", str(l.get("ref_audio", "") or "")
-                    ])
-                rev_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-                
-                # 4. Standard Render Load
-                std_data = []
-                for i, l in enumerate(lines):
-                    std_data.append([
-                        f"L{i+1}", l["text"], l["voice"], l["pitch"], l["volume"], l["start_sec"], l["duration_sec"]
-                    ])
-                std_df = pd.DataFrame(std_data, columns=["Line", "Text", "Voice", "Pitch", "Vol", "Start", "Dur"])
-                
-                # 5. Dubbing Studio Load
-                self.voice_map = {i: l["voice"] for i, l in enumerate(lines)}
-                self.pitch_map = {i: l["pitch"] for i, l in enumerate(lines)}
-                self.text_map  = {i: l["text"] for i, l in enumerate(lines)}
-                self.volume_map = {i: l["volume"] for i, l in enumerate(lines)}
-                self.speed_map = {i: l.get("speed", 1.0) for i, l in enumerate(lines)}
-                self.start_map = {i: l["start_sec"] for i, l in enumerate(lines)}
-                self.duration_map = {i: l["duration_sec"] for i, l in enumerate(lines)}
-                self.ref_audio_map = {i: l.get("ref_audio", "") for i, l in enumerate(lines)}
-                self.scene_map = {i: l.get("scene_id", "") for i, l in enumerate(lines)}
-                self.voice_persona_map = {i: l.get("persona", "") for i, l in enumerate(lines)}
-                self.as_spoken_map = {i: l.get("as_spoken_text", "") for i, l in enumerate(lines)}
-                self.source_text_cache = {i: l.get("source_text", l["text"]) for i, l in enumerate(lines)}
-                
-                srt_data = []
-                for i, l in enumerate(lines):
-                    srt_data.append([
-                        f"L{i+1}", l["start_sec"], l["duration_sec"], l.get("speed", 1.0), l["pitch"], l["volume"],
-                        l["text"], l["voice"], l.get("scene_id", "")
-                    ])
-                srt_df = pd.DataFrame(srt_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
-                choices = [f"L{i+1}: {l['text'][:25]}" for i, l in enumerate(lines)]
-                
-                # 6. Specialized Video Prompter Load
-                prompter_srt_data = []
-                for i, l in enumerate(lines):
-                    prompter_srt_data.append([
-                        l.get("scene_id", ""), f"L{i+1}", l["text"], l.get("persona", ""),
-                        l["start_sec"], l["duration_sec"], l["voice"]
-                    ])
-                prompter_srt_df = pd.DataFrame(prompter_srt_data, columns=["Scene", "Line", "Text", "Persona", "Start", "Dur", "Voice"])
-                
-                p_df, p_status, p_audio = self.load_prompter_data(pid)
-                
-                status_msg = f"🔌 Workspace Connected: {data['name']}"
-                return (
-                    status_msg,
-                    txc_source, txc_df, gr.update(visible=True),
-                    trl_df, gr.update(visible=True),
-                    char_df, rev_df, gr.update(visible=True),
-                    std_df, gr.update(visible=True),
-                    srt_df, gr.update(choices=choices, value=choices[0] if choices else None), gr.update(visible=True),
-                    p_df if p_df is not None else empty_prompter, p_audio,
-                    prompter_srt_df
-                )
-            except Exception as e:
-                logger.error(f"Global Workspace connection failed: {e}", exc_info=True)
-                return (
-                    f"❌ Connection Error: {e}",
-                    None, empty_txc, gr.update(visible=False),
-                    empty_trl, gr.update(visible=False),
-                    empty_char, empty_rev, gr.update(visible=False),
-                    empty_std, gr.update(visible=False),
-                    empty_srt, gr.update(choices=[], value=None), gr.update(visible=False), empty_prompter, None,
-                    empty_prompter_srt
-                )
-
-        def load_for_aia_studio(self, project_choice: str) -> Tuple[pd.DataFrame, pd.DataFrame, gr.update, str]:
-            empty_char = pd.DataFrame(columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-            empty_rev = pd.DataFrame(columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-            if not project_choice: 
-                return empty_char, empty_rev, gr.update(visible=False), "❌ Select a project."
-            try:
-                pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
-                if not data: 
-                    return empty_char, empty_rev, gr.update(visible=False), "❌ Project not found."
-                
-                self.current_project_id = pid
-                lines = data["lines"]
-                self.voice_map = {i: l["voice"] for i, l in enumerate(lines)}
-                self.pitch_map = {i: l["pitch"] for i, l in enumerate(lines)}
-                self.text_map  = {i: l["text"] for i, l in enumerate(lines)}
-                self.volume_map = {i: l["volume"] for i, l in enumerate(lines)}
-                self.speed_map = {i: l.get("speed", 1.0) for i, l in enumerate(lines)}
-                self.start_map = {i: l["start_sec"] for i, l in enumerate(lines)}
-                self.duration_map = {i: l["duration_sec"] for i, l in enumerate(lines)}
-                self.ref_audio_map = {i: l.get("ref_audio", "") for i, l in enumerate(lines)}
-                self.scene_map = {i: l.get("scene_id", "") for i, l in enumerate(lines)}
-                self.voice_persona_map = {i: l.get("persona", "") for i, l in enumerate(lines)}
-                
-                # Characters registry from sqlite db
-                chars = self.db.get_character_registry(pid)
-                char_data = []
-                for c in chars:
-                    c_line_ids = c.get("line_ids", [])
-                    if isinstance(c_line_ids, str):
-                        try:
-                            c_line_ids = json.loads(c_line_ids)
-                        except Exception:
-                            c_line_ids = []
-                    c_line_ids = c_line_ids or []
-                    char_data.append([
-                        str(c.get("character_name", "") or ""),
-                        str(c.get("gender", "") or "Unknown"),
-                        str(c.get("voice_name", "") or "Kore"),
-                        str(c.get("persona", "") or ""),
-                        int(len(c_line_ids))
-                    ])
-                char_df = pd.DataFrame(char_data, columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-                
-                # Review Table
-                review_data = []
-                for i, l in enumerate(lines):
-                    # Find character name from registry mapping if exists
-                    char_name = "Narrator"
-                    assigned_voice = str(l.get("voice", "") or "Kore")
-                    for c in chars:
-                        try:
-                            c_line_ids = c.get("line_ids", [])
-                            if isinstance(c_line_ids, str):
-                                c_line_ids = json.loads(c_line_ids)
-                            c_line_ids = c_line_ids or []
-                            if i in c_line_ids:
-                                char_name = str(c.get("character_name", "Narrator") or "Narrator")
-                                assigned_voice = str(c.get("voice_name", "Kore") or "Kore")
-                                break
-                        except Exception:
-                            pass
-                    
-                    review_data.append([
-                        False,
-                        f"L{i+1}", 
-                        float(l.get("start_sec", 0.0) or 0.0), 
-                        float(l.get("duration_sec", 0.0) or 0.0), 
-                        assigned_voice, 
-                        char_name, 
-                        str(l.get("text", "") or ""), 
-                        str(l.get("as_spoken_text", "") or ""),
-                        1.0, 
-                        "Ready", 
-                        str(l.get("ref_audio", "") or "")
-                    ])
-                rev_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-                
-                return char_df, rev_df, gr.update(visible=True), f"✅ Loaded project to AI-Auto: {data['name']}"
-            except Exception as e:
-                from tts_logger import logger
-                logger.error(f"Failed to load AI-Auto Studio: {e}", exc_info=True)
-                return empty_char, empty_rev, gr.update(visible=False), f"❌ Load Error: {e}"
-
-        def load_for_std_studio(self, project_choice: str) -> Tuple[pd.DataFrame, gr.update, str]:
-            if not project_choice: 
-                return pd.DataFrame(), gr.update(visible=False), "❌ Select a project."
-            try:
-                pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
-                if not data: 
-                    return pd.DataFrame(), gr.update(visible=False), "❌ Project not found."
-                
-                self.current_project_id = pid
-                lines = data["lines"]
-                
-                new_data = []
-                for i, l in enumerate(lines):
-                    new_data.append([
-                        f"L{i+1}", l["start_sec"], l["duration_sec"], 
-                        l["text"], l["voice"], l["pitch"], l["volume"], 
-                        l.get("ref_audio", ""), l.get("scene_id", ""), l.get("persona", "")
-                    ])
-                
-                df = pd.DataFrame(new_data, columns=["Line", "Start", "Dur", "Text", "Voice", "Pitch", "Vol", "RefAudio", "Scene", "Persona"])
-                return df, gr.update(visible=True), f"✅ Loaded project to Standard Studio: {data['name']}"
-            except Exception as e:
-                import logging
-                logging.getLogger("myanmar-tts").error(f"Failed to load Standard Studio: {e}")
-                return pd.DataFrame(), gr.update(visible=False), f"❌ Load Error: {e}"
-
-        def load_from_db_timeline(self, project_choice: str) -> Tuple[pd.DataFrame, str, gr.update, gr.update]:
-            if not project_choice: 
-                return pd.DataFrame(), "❌ Select a project.", gr.update(), gr.update()
-            try:
-                pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
-                if not data: 
-                    return pd.DataFrame(), "❌ Project not found.", gr.update(), gr.update()
-                
-                self.current_project_id = pid
-                lines = data["lines"]
-                self.voice_map = {i: l["voice"] for i, l in enumerate(lines)}
-                self.pitch_map = {i: l["pitch"] for i, l in enumerate(lines)}
-                self.text_map  = {i: l["text"] for i, l in enumerate(lines)}
-                self.volume_map = {i: l["volume"] for i, l in enumerate(lines)}
-                self.speed_map = {i: l.get("speed", 1.0) for i, l in enumerate(lines)}
-                self.start_map = {i: l["start_sec"] for i, l in enumerate(lines)}
-                self.duration_map = {i: l["duration_sec"] for i, l in enumerate(lines)}
-                self.ref_audio_map = {i: l.get("ref_audio", "") for i, l in enumerate(lines)}
-                self.scene_map = {i: l.get("scene_id", "") for i, l in enumerate(lines)}
-                self.voice_persona_map = {i: l.get("persona", "") for i, l in enumerate(lines)}
-                self.as_spoken_map = {i: l.get("as_spoken_text", "") for i, l in enumerate(lines)}
-                self.source_text_cache = {i: l.get("source_text", l["text"]) for i, l in enumerate(lines)}
-                
-                new_data = []
-                for i, l in enumerate(lines):
-                    new_data.append([
-                        f"L{i+1}", l["start_sec"], l["duration_sec"], l.get("speed", 1.0), l["pitch"], l["volume"],
-                        l["text"], l["voice"], l.get("scene_id", "")
-                    ])
-                
-                df = pd.DataFrame(new_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
-                choices = [f"L{i+1}: {l['text'][:25]}" for i, l in enumerate(lines)]
-                
-                return (
-                    df, 
-                    f"✅ Loaded timeline: {data['name']}", 
-                    gr.update(choices=choices, value=choices[0] if choices else None), 
-                    gr.update(visible=True)
-                )
-            except Exception as e:
-                import logging
-                logging.getLogger("myanmar-tts").error(f"Failed to load project: {e}")
-                return pd.DataFrame(), f"❌ Load Error: {e}", gr.update(), gr.update()
-
-        def apply_actor_cast(self, registry_df: pd.DataFrame, char_name: str, gender: str, voice: str, preset: str, custom_prompt: str) -> Tuple[pd.DataFrame, pd.DataFrame, str]:
-            if registry_df is None:
-                registry_df = pd.DataFrame(columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-            if not self.current_project_id or not char_name:
-                return registry_df, pd.DataFrame(), "❌ Active project or selected actor not specified. Please load a project and select an actor first."
-            try:
-                self.push_undo_snapshot()
-                persona = custom_prompt if preset == "Custom Prompt" else preset
-                
-                # Query existing line_ids for this character first to avoid erasing them!
-                existing_line_ids = []
-                try:
-                    with self.db._get_connection() as conn:
-                        cursor = conn.cursor()
-                        cursor.execute('SELECT line_ids FROM character_registry WHERE project_id = ? AND character_name = ?', (self.current_project_id, char_name))
-                        row = cursor.fetchone()
-                        if row and row[0]:
-                            existing_line_ids = json.loads(row[0])
-                except Exception:
-                    pass
-                
-                self.db.upsert_character(
-                    project_id=self.current_project_id,
-                    character_name=char_name,
-                    gender=gender,
-                    voice_name=voice,
-                    persona=persona,
-                    line_ids=existing_line_ids
-                )
-                
-                # Update project_lines voice and persona in SQLite for all mapped line IDs
-                try:
-                    with self.db._get_connection() as conn:
-                        cursor = conn.cursor()
-                        for idx in existing_line_ids:
-                            cursor.execute('''
-                                UPDATE project_lines
-                                SET voice = ?, persona = ?
-                                WHERE project_id = ? AND line_index = ?
-                            ''', (voice, persona, self.current_project_id, idx))
-                        conn.commit()
-                except Exception as db_err:
-                    from tts_logger import logger
-                    logger.error(f"Failed to update project lines on cast apply: {db_err}")
-                
-                # Update in-memory state
-                for idx in existing_line_ids:
-                    self.voice_map[idx] = voice
-                    self.voice_persona_map[idx] = persona
-                
-                # Update table in-place
-                idx = registry_df[registry_df["Name"] == char_name].index
-                if not idx.empty:
-                    registry_df.at[idx[0], "Gender"] = gender
-                    registry_df.at[idx[0], "Voice"] = voice
-                    registry_df.at[idx[0], "Persona"] = persona
-                    
-                # Reconstruct updated review_df to sync the Voice and Character columns in the UI
-                review_data = []
-                updated_data = self.db.load_project(self.current_project_id)
-                lines = updated_data.get("lines", [])
-                chars = self.db.get_character_registry(self.current_project_id)
-                
-                for line_idx, line in enumerate(lines):
-                    c_name = "Narrator"
-                    assigned_voice = str(line.get("voice", "") or "Kore")
-                    for c in chars:
-                        c_line_ids = c.get("line_ids", [])
-                        if isinstance(c_line_ids, str):
-                            try:
-                                c_line_ids = json.loads(c_line_ids)
-                            except Exception:
-                                c_line_ids = []
-                        c_line_ids = c_line_ids or []
-                        if line_idx in c_line_ids:
-                            c_name = str(c.get("character_name", "Narrator") or "Narrator")
-                            assigned_voice = str(c.get("voice_name", "Kore") or "Kore")
-                            break
-                    
-                    review_data.append([
-                        False,
-                        f"L{line_idx+1}",
-                        float(line.get("start_sec", 0.0) or 0.0),
-                        float(line.get("duration_sec", 0.0) or 0.0),
-                        assigned_voice,
-                        c_name,
-                        str(line.get("text", "") or ""),
-                        1.0,
-                        "Ready",
-                        str(line.get("ref_audio", "") or "")
-                    ])
-                
-                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "Ratio", "Status", "Audio Path"])
-                
-                return registry_df, review_df, f"✅ Successfully casted character {char_name}!"
-            except Exception as e:
-                return registry_df, pd.DataFrame(), f"❌ Casting failed: {e}"
-
-        def sync_character_reference_audio(self, char_name: str, manual_ref_audio: Optional[str]) -> Tuple[Any, Any, Any, Any, Any, str]:
-            """
-            Synchronizes a character's reference audio to their AI-Mode profile:
-            - If manual_ref_audio is supplied, copies/uses it as the character's reference WAV.
-            - If manual_ref_audio is None, slices a high-quality 5-10 second segment from the transcription stage timelines automatically.
-            - Performs multimodal/DSP analysis to automatically detect gender, base voice, and generate a customized Speech Persona!
-            - Persists the reference audio and persona back to the character registry in SQLite.
-            """
-            from tts_logger import logger
-            import shutil
-            import os
-            import json
-            import gradio as gr
-            
-            if not self.current_project_id:
-                return gr.update(), gr.update(), gr.update(), gr.update(), gr.update(), "❌ No active project loaded. Please load a project first."
-            if not char_name:
-                return gr.update(), gr.update(), gr.update(), gr.update(), gr.update(), "❌ No character selected. Please select a character in the Casted Actor Registry."
-
-            from tts_bridge import extract_speaker_audio_segment, analyze_reference_audio
-            
-            project_dir = os.path.join(self.output_dir, "projects", str(self.current_project_id))
-            os.makedirs(project_dir, exist_ok=True)
-            
-            ref_path = None
-            if manual_ref_audio:
-                # Manual upload provided
-                ref_path = os.path.join(project_dir, f"cached_reference_{char_name.replace(' ', '_')}.wav")
-                try:
-                    shutil.copy(manual_ref_audio, ref_path)
-                    logger.info(f"💾 Copied manual reference WAV to: {ref_path}")
-                except Exception as e:
-                    logger.error(f"❌ Failed to copy manual WAV reference: {e}")
-                    ref_path = manual_ref_audio
-            else:
-                # No manual reference provided - extract automatically from Transcribe Stage timelines!
-                # 1. Fetch project source file from DB
-                source_file = None
-                try:
-                    with self.db._get_connection() as conn:
-                        cursor = conn.cursor()
-                        cursor.execute('SELECT source_file FROM projects WHERE id = ?', (self.current_project_id,))
-                        row = cursor.fetchone()
-                        if row:
-                            source_file = row[0]
-                except Exception as db_err:
-                    logger.error(f"❌ Failed to get source file from DB: {db_err}")
-                
-                if not source_file or not os.path.exists(source_file):
-                    # Check if project folder has a merged or project source wave file
-                    proj_source = os.path.join(project_dir, "source.wav")
-                    if os.path.exists(proj_source):
-                        source_file = proj_source
-                        
-                if not source_file or not os.path.exists(source_file):
-                    return gr.update(), gr.update(), gr.update(), gr.update(), gr.update(), f"❌ Slicing failed: Original source audio/video track not found. Please upload a WAV reference file manually or transcribe the source file first."
-                
-                # Slicing segment automatically!
-                ref_path = extract_speaker_audio_segment(
-                    db_path=self.db.db_path,
-                    source_path=source_file,
-                    project_id=self.current_project_id,
-                    character_name=char_name,
-                    output_dir=project_dir
-                )
-                
-                if not ref_path or not os.path.exists(ref_path):
-                    return gr.update(), gr.update(), gr.update(), gr.update(), gr.update(), f"❌ Slicing failed: Could not find valid dialogue line alignments for character '{char_name}' to slice. Please verify they are casted to lines in the Review timeline."
-
-            # Perform online Multimodal or offline DSP Heuristics analysis!
-            api_key = self.api_key or ""
-            profile = analyze_reference_audio(ref_path, api_key=api_key)
-            
-            gender = profile.get("detected_gender", "Female")
-            voice = profile.get("recommended_cinematic_voice", "Kore")
-            persona = profile.get("voice_persona", "")
-            
-            # Persist to database character registry
-            try:
-                # Query existing character info
-                existing_line_ids = []
-                with self.db._get_connection() as conn:
-                    cursor = conn.cursor()
-                    cursor.execute('SELECT line_ids FROM character_registry WHERE project_id = ? AND character_name = ?', (self.current_project_id, char_name))
-                    row = cursor.fetchone()
-                    if row and row[0]:
-                        existing_line_ids = json.loads(row[0])
-                        
-                # Upsert character including the new reference audio column
-                self.db.upsert_character(
-                    project_id=self.current_project_id,
-                    character_name=char_name,
-                    gender=gender,
-                    voice_name=voice,
-                    persona=persona,
-                    line_ids=existing_line_ids,
-                    reference_audio=ref_path
-                )
-            except Exception as e:
-                logger.error(f"❌ Failed to persist bridged profile: {e}")
-                
-            msg = f"✨ Sync complete for '{char_name}'! Detected Gender: {gender} | Assigned Voice: {voice} 🤖"
-            if not api_key:
-                msg += " (Note: Ran offline DSP pitch fallback since API Key is blank)"
-                
-            return (
-                gr.update(value=gender),
-                gr.update(value=voice),
-                gr.update(value="Custom Prompt"),
-                gr.update(value=persona, visible=True),
-                gr.update(value=ref_path),
-                msg
-            )
-
-        def add_custom_actor(self, registry_df: pd.DataFrame, char_name: str, gender: str, voice: str, preset: str, custom_prompt: str) -> Tuple[pd.DataFrame, pd.DataFrame, str]:
-            if registry_df is None:
-                registry_df = pd.DataFrame(columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-            if not self.current_project_id or not char_name:
-                return registry_df, pd.DataFrame(), "❌ Actor name must not be empty. Please load a project first."
-            try:
-                self.push_undo_snapshot()
-                persona = custom_prompt if preset == "Custom Prompt" else preset
-                self.db.upsert_character(
-                    project_id=self.current_project_id,
-                    character_name=char_name,
-                    gender=gender,
-                    voice_name=voice,
-                    persona=persona,
-                    line_ids=[]
-                )
-                import pandas as pd
-                new_row = pd.DataFrame([[char_name, gender, voice, persona, 0]], columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-                registry_df = pd.concat([registry_df, new_row], ignore_index=True)
-                
-                # Reconstruct updated review_df
-                review_data = []
-                updated_data = self.db.load_project(self.current_project_id)
-                lines = updated_data.get("lines", [])
-                chars = self.db.get_character_registry(self.current_project_id)
-                
-                for line_idx, line in enumerate(lines):
-                    c_name = "Narrator"
-                    assigned_voice = str(line.get("voice", "") or "Kore")
-                    for c in chars:
-                        c_line_ids = c.get("line_ids", [])
-                        if isinstance(c_line_ids, str):
-                            try:
-                                c_line_ids = json.loads(c_line_ids)
-                            except Exception:
-                                c_line_ids = []
-                        c_line_ids = c_line_ids or []
-                        if line_idx in c_line_ids:
-                            c_name = str(c.get("character_name", "Narrator") or "Narrator")
-                            assigned_voice = str(c.get("voice_name", "Kore") or "Kore")
-                            break
-                    
-                    review_data.append([
-                        False,
-                        f"L{line_idx+1}",
-                        float(line.get("start_sec", 0.0) or 0.0),
-                        float(line.get("duration_sec", 0.0) or 0.0),
-                        assigned_voice,
-                        c_name,
-                        str(line.get("text", "") or ""),
-                        1.0,
-                        "Ready",
-                        str(line.get("ref_audio", "") or "")
-                    ])
-                
-                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "Ratio", "Status", "Audio Path"])
-                
-                return registry_df, review_df, f"✅ Added character {char_name} successfully!"
-            except Exception as e:
-                return registry_df, pd.DataFrame(), f"❌ Failed to add character: {e}"
-
-        def delete_custom_actor(self, registry_df: pd.DataFrame, char_name: str) -> Tuple[pd.DataFrame, pd.DataFrame, str]:
-            if registry_df is None:
-                registry_df = pd.DataFrame(columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-            if not self.current_project_id or not char_name:
-                return registry_df, pd.DataFrame(), "❌ No active project or actor selected to delete."
-            try:
-                self.push_undo_snapshot()
-                # Query existing line_ids first
-                existing_line_ids = []
-                try:
-                    with self.db._get_connection() as conn:
-                        cursor = conn.cursor()
-                        cursor.execute('SELECT line_ids FROM character_registry WHERE project_id = ? AND character_name = ?', (self.current_project_id, char_name))
-                        row = cursor.fetchone()
-                        if row and row[0]:
-                            existing_line_ids = json.loads(row[0])
-                except Exception:
-                    pass
-
-                # Remove from Database by name
-                try:
-                    with self.db._get_connection() as conn:
-                        cursor = conn.cursor()
-                        cursor.execute('DELETE FROM character_registry WHERE project_id = ? AND character_name = ?', (self.current_project_id, char_name))
-                        conn.commit()
-                except Exception:
-                    pass
-
-                # Reset the voice and persona in SQLite project_lines to defaults for all lines mapped to the deleted character
-                try:
-                    with self.db._get_connection() as conn:
-                        cursor = conn.cursor()
-                        for idx in existing_line_ids:
-                            cursor.execute('''
-                                UPDATE project_lines
-                                SET voice = 'Kore', persona = ''
-                                WHERE project_id = ? AND line_index = ?
-                            ''', (self.current_project_id, idx))
-                        conn.commit()
-                except Exception as db_err:
-                    from tts_logger import logger
-                    logger.error(f"Failed to reset project lines on custom actor delete: {db_err}")
-
-                # Update in-memory state
-                for idx in existing_line_ids:
-                    self.voice_map[idx] = "Kore"
-                    self.voice_persona_map[idx] = ""
-
-                # Remove from table
-                registry_df = registry_df[registry_df["Name"] != char_name]
-                
-                # Reconstruct updated review_df
-                review_data = []
-                updated_data = self.db.load_project(self.current_project_id)
-                lines = updated_data.get("lines", [])
-                chars = self.db.get_character_registry(self.current_project_id)
-                
-                for line_idx, line in enumerate(lines):
-                    c_name = "Narrator"
-                    assigned_voice = str(line.get("voice", "") or "Kore")
-                    for c in chars:
-                        c_line_ids = c.get("line_ids", [])
-                        if isinstance(c_line_ids, str):
-                            try:
-                                c_line_ids = json.loads(c_line_ids)
-                            except Exception:
-                                c_line_ids = []
-                        c_line_ids = c_line_ids or []
-                        if line_idx in c_line_ids:
-                            c_name = str(c.get("character_name", "Narrator") or "Narrator")
-                            assigned_voice = str(c.get("voice_name", "Kore") or "Kore")
-                            break
-                    
-                    review_data.append([
-                        False,
-                        f"L{line_idx+1}",
-                        float(line.get("start_sec", 0.0) or 0.0),
-                        float(line.get("duration_sec", 0.0) or 0.0),
-                        assigned_voice,
-                        c_name,
-                        str(line.get("text", "") or ""),
-                        1.0,
-                        "Ready",
-                        str(line.get("ref_audio", "") or "")
-                    ])
-                
-                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "Ratio", "Status", "Audio Path"])
-                
-                return registry_df, review_df, f"🗑️ Deleted character {char_name}."
-            except Exception as e:
-                return registry_df, pd.DataFrame(), f"❌ Failed to delete character: {e}"
-
-        def assign_actor_to_line(self, registry_df: pd.DataFrame, review_df: pd.DataFrame, char_name: str, line_idx: float) -> Tuple[pd.DataFrame, pd.DataFrame, str]:
-            if registry_df is None:
-                registry_df = pd.DataFrame(columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-            if review_df is None or review_df.empty:
-                return registry_df, pd.DataFrame(), "❌ No project or review table active."
-            if not self.current_project_id:
-                return registry_df, review_df, "❌ No active project loaded."
-            if not char_name:
-                return registry_df, review_df, "❌ Please select an actor from the registry first."
-            
-            # Detect all checked indices from the "Select" column
-            selected_indices = []
-            if "Select" in review_df.columns:
-                for idx, row in review_df.iterrows():
-                    val = row["Select"]
-                    if val is True or str(val).lower() == "true" or val == 1 or val == 1.0:
-                        selected_indices.append(idx)
-            
-            # Fallback to single selection if no checkboxes are checked
-            if not selected_indices:
-                line_idx = int(line_idx)
-                if 0 <= line_idx < len(review_df):
-                    selected_indices = [line_idx]
-                    
-            if not selected_indices:
-                return registry_df, review_df, "❌ Please check at least one checkbox under 'Select' or click a row in the Review Editorial Board to select a line first."
-                
-            try:
-                self.push_undo_snapshot()
-                
-                # Fetch character registry
-                chars = self.db.get_character_registry(self.current_project_id)
-                target_char = None
-                for c in chars:
-                    if c.get("character_name") == char_name:
-                        target_char = c
-                        break
-                
-                if not target_char:
-                    return registry_df, review_df, f"❌ Character {char_name} not found in database."
-                
-                c_voice = target_char.get("voice_name", "Kore")
-                c_persona = target_char.get("persona", "")
-                
-                # Perform batch sync for all selected indices
-                for l_idx in selected_indices:
-                    # Add to target character's line_ids
-                    t_line_ids = target_char.get("line_ids", [])
-                    if isinstance(t_line_ids, str):
-                        try:
-                            t_line_ids = json.loads(t_line_ids)
-                        except Exception:
-                            t_line_ids = []
-                    t_line_ids = t_line_ids or []
-                    if l_idx not in t_line_ids:
-                        t_line_ids.append(l_idx)
-                        self.db.upsert_character(
-                            project_id=self.current_project_id,
-                            character_name=char_name,
-                            gender=target_char.get("gender", "Female"),
-                            voice_name=c_voice,
-                            persona=c_persona,
-                            line_ids=t_line_ids
-                        )
-                        # Sync target_char for other iterations
-                        target_char["line_ids"] = t_line_ids
-                    
-                    # Remove from all other characters' line_ids
-                    for c in chars:
-                        if c.get("character_name") != char_name:
-                            c_line_ids = c.get("line_ids", [])
-                            if isinstance(c_line_ids, str):
-                                try:
-                                    c_line_ids = json.loads(c_line_ids)
-                                except Exception:
-                                    c_line_ids = []
-                            c_line_ids = c_line_ids or []
-                            if l_idx in c_line_ids:
-                                c_line_ids.remove(l_idx)
-                                self.db.upsert_character(
-                                    project_id=self.current_project_id,
-                                    character_name=c.get("character_name"),
-                                    gender=c.get("gender", "Female"),
-                                    voice_name=c.get("voice_name", "Kore"),
-                                    persona=c.get("persona", ""),
-                                    line_ids=c_line_ids
-                                )
-                                c["line_ids"] = c_line_ids
-                    
-                    # Update SQLite project_lines for this line
-                    try:
-                        with self.db._get_connection() as conn:
-                            cursor = conn.cursor()
-                            cursor.execute('''
-                                UPDATE project_lines
-                                SET voice = ?, persona = ?
-                                WHERE project_id = ? AND line_index = ?
-                            ''', (c_voice, c_persona, self.current_project_id, l_idx))
-                            conn.commit()
-                    except Exception as db_err:
-                        from tts_logger import logger
-                        logger.error(f"Failed to update project line in batch assign: {db_err}")
-                    
-                    # Update in-memory state maps
-                    self.voice_map[l_idx] = c_voice
-                    self.voice_persona_map[l_idx] = c_persona
-                
-                # Reconstruct updated registry_df
-                updated_chars = self.db.get_character_registry(self.current_project_id)
-                reg_rows = []
-                for uc in updated_chars:
-                    uc_name = uc.get("character_name", "")
-                    uc_gender = uc.get("gender", "Female")
-                    uc_voice = uc.get("voice_name", "Kore")
-                    uc_persona = uc.get("persona", "")
-                    uc_line_ids = uc.get("line_ids", [])
-                    if isinstance(uc_line_ids, str):
-                        try:
-                            uc_line_ids = json.loads(uc_line_ids)
-                        except Exception:
-                            uc_line_ids = []
-                    uc_line_ids = uc_line_ids or []
-                    reg_rows.append([uc_name, uc_gender, uc_voice, uc_persona, int(len(uc_line_ids))])
-                
-                import pandas as pd
-                registry_df = pd.DataFrame(reg_rows, columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-                
-                # Reconstruct updated review_df (uncheck checkboxes after successful assign!)
-                updated_data = self.db.load_project(self.current_project_id)
-                lines = updated_data.get("lines", [])
-                
-                review_data = []
-                for idx, line in enumerate(lines):
-                    assigned_char = "Narrator"
-                    assigned_voice = str(line.get("voice", "") or "Kore")
-                    for uc in updated_chars:
-                        uc_line_ids = uc.get("line_ids", [])
-                        if isinstance(uc_line_ids, str):
-                            try:
-                                uc_line_ids = json.loads(uc_line_ids)
-                            except Exception:
-                                uc_line_ids = []
-                        uc_line_ids = uc_line_ids or []
-                        if idx in uc_line_ids:
-                            assigned_char = str(uc.get("character_name", "Narrator") or "Narrator")
-                            assigned_voice = str(uc.get("voice_name", "Kore") or "Kore")
-                            break
-                    
-                    review_data.append([
-                        False,
-                        f"L{idx+1}",
-                        float(line.get("start_sec", 0.0) or 0.0),
-                        float(line.get("duration_sec", 0.0) or 0.0),
-                        assigned_voice,
-                        assigned_char,
-                        str(line.get("text", "") or ""),
-                        1.0,
-                        "Ready",
-                        str(line.get("ref_audio", "") or "")
-                    ])
-                
-                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "Ratio", "Status", "Audio Path"])
-                
-                line_str = ", ".join([f"L{x+1}" for x in selected_indices])
-                return registry_df, review_df, f"✅ Successfully casted {char_name} to lines: {line_str}! Click Re-synthesize to render audio."
-            except Exception as e:
-                return registry_df, review_df, f"❌ Failed to cast actor to lines: {e}"
-
-        def push_undo_snapshot(self):
-            if not self.current_project_id:
-                return
-            try:
-                # 1. Fetch current character registry
-                chars = self.db.get_character_registry(self.current_project_id)
-                # Clone chars list and dictionaries to prevent pointer mutation
-                chars_snapshot = json.loads(json.dumps(chars))
-                
-                # 2. Fetch current project lines
-                data = self.db.load_project(self.current_project_id)
-                lines_snapshot = json.loads(json.dumps(data.get("lines", [])))
-                
-                # 3. Store snapshot in undo_stack
-                self.undo_stack.append({
-                    "chars": chars_snapshot,
-                    "lines": lines_snapshot
-                })
-                # Cap undo stack at 20 items to save memory
-                if len(self.undo_stack) > 20:
-                    self.undo_stack.pop(0)
-            except Exception as e:
-                from tts_logger import logger
-                logger.error(f"Failed to push undo snapshot: {e}")
-
-        def undo_last_cast(self, registry_df: pd.DataFrame, review_df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, str]:
-            if registry_df is None:
-                registry_df = pd.DataFrame(columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-            if review_df is None or review_df.empty:
-                return registry_df, pd.DataFrame(), "❌ No active project loaded."
-            if not self.current_project_id:
-                return registry_df, review_df, "❌ No active project loaded."
-            if not self.undo_stack:
-                return registry_df, review_df, "⚠️ Undo stack is empty! No actions to undo."
-                
-            try:
-                snapshot = self.undo_stack.pop()
-                chars_snapshot = snapshot["chars"]
-                lines_snapshot = snapshot["lines"]
-                
-                # 1. Restore characters in SQLite
-                try:
-                    with self.db._get_connection() as conn:
-                        cursor = conn.cursor()
-                        cursor.execute('DELETE FROM character_registry WHERE project_id = ?', (self.current_project_id,))
-                        conn.commit()
-                except Exception as e:
-                    from tts_logger import logger
-                    logger.error(f"Failed to clear characters during undo: {e}")
-                
-                for c in chars_snapshot:
-                    c_line_ids = c.get("line_ids", [])
-                    if isinstance(c_line_ids, str):
-                        try:
-                            c_line_ids = json.loads(c_line_ids)
-                        except Exception:
-                            c_line_ids = []
-                    self.db.upsert_character(
-                        project_id=self.current_project_id,
-                        character_name=c.get("character_name"),
-                        gender=c.get("gender", "Female"),
-                        voice_name=c.get("voice_name", "Kore"),
-                        persona=c.get("persona", ""),
-                        line_ids=c_line_ids
-                    )
-                
-                # 2. Restore project lines in SQLite
-                proj_data = self.db.load_project(self.current_project_id)
-                proj_data["lines"] = lines_snapshot
-                self.db.save_project_state(self.current_project_id, proj_data)
-                
-                # 3. Reload in-memory state maps
-                self.voice_map = {}
-                self.voice_persona_map = {}
-                for idx, line in enumerate(lines_snapshot):
-                    self.voice_map[idx] = line.get("voice", "Kore")
-                    self.voice_persona_map[idx] = line.get("persona", "")
-                
-                # 4. Reconstruct updated registry_df
-                updated_chars = self.db.get_character_registry(self.current_project_id)
-                reg_rows = []
-                for uc in updated_chars:
-                    uc_name = uc.get("character_name", "")
-                    uc_gender = uc.get("gender", "Female")
-                    uc_voice = uc.get("voice_name", "Kore")
-                    uc_persona = uc.get("persona", "")
-                    uc_line_ids = uc.get("line_ids", [])
-                    if isinstance(uc_line_ids, str):
-                        try:
-                            uc_line_ids = json.loads(uc_line_ids)
-                        except Exception:
-                            uc_line_ids = []
-                    uc_line_ids = uc_line_ids or []
-                    reg_rows.append([uc_name, uc_gender, uc_voice, uc_persona, int(len(uc_line_ids))])
-                
-                import pandas as pd
-                registry_df = pd.DataFrame(reg_rows, columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-                
-                # 5. Reconstruct updated review_df
-                review_data = []
-                for idx, line in enumerate(lines_snapshot):
-                    assigned_char = "Narrator"
-                    assigned_voice = str(line.get("voice", "") or "Kore")
-                    for uc in updated_chars:
-                        uc_line_ids = uc.get("line_ids", [])
-                        if isinstance(uc_line_ids, str):
-                            try:
-                                uc_line_ids = json.loads(uc_line_ids)
-                            except Exception:
-                                uc_line_ids = []
-                        uc_line_ids = uc_line_ids or []
-                        if idx in uc_line_ids:
-                            assigned_char = str(uc.get("character_name", "Narrator") or "Narrator")
-                            assigned_voice = str(uc.get("voice_name", "Kore") or "Kore")
-                            break
-                    
-                    review_data.append([
-                        False,
-                        f"L{idx+1}",
-                        float(line.get("start_sec", 0.0) or 0.0),
-                        float(line.get("duration_sec", 0.0) or 0.0),
-                        assigned_voice,
-                        assigned_char,
-                        str(line.get("text", "") or ""),
-                        1.0,
-                        "Ready",
-                        str(line.get("ref_audio", "") or "")
-                    ])
-                
-                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "Ratio", "Status", "Audio Path"])
-                
-                return registry_df, review_df, f"↩️ Successfully undid last action! (Undo stack size: {len(self.undo_stack)})"
-            except Exception as e:
-                return registry_df, review_df, f"❌ Failed to perform undo: {e}"
-
-        def load_for_translation(self, project_choice: str) -> Tuple[Optional[pd.DataFrame], str, gr.update]:
-            if not project_choice: 
-                return None, "❌ Select a project.", gr.update(visible=False)
-            try:
-                pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
-                if not data: 
-                    return None, "❌ Project not found.", gr.update(visible=False)
-                
-                self.current_project_id = pid
-                rows = [[f"L{l['line_index']+1}", l["text"], ""] for l in data["lines"]]
-                df = pd.DataFrame(rows, columns=["Line", "Original Text", "Myanmar Translation"])
-                return df, f"✅ Loaded for Translation: {data['name']}", gr.update(visible=True)
-            except Exception as e: 
-                logger.error(f"Failed to load for translation: {e}")
-                return None, f"❌ Error: {e}", gr.update(visible=False)
-
-        def load_for_transcription(self, project_choice: str) -> Tuple[Optional[str], str, Optional[pd.DataFrame], gr.update]:
-            if not project_choice: return None, "❌ Select a project.", None, gr.update(visible=False)
-            try:
-                pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
-                if not data: return None, "❌ Not found.", None, gr.update(visible=False)
-                
-                self.current_project_id = pid
-                source = data.get("source_file")
-                lines = data.get("lines", [])
-                
-                rows = []
-                for i, line in enumerate(lines):
-                    rows.append([i+1, f"{line.get('start_sec', 0):.2f}s", f"{line.get('duration_sec', 0):.2f}s", line.get("text", "")])
-                txc_df = pd.DataFrame(rows, columns=["Line", "Start", "Dur", "Transcription"])
-                
-                if source and os.path.exists(source):
-                    msg = f"✅ Project '{data['name']}' and source file loaded."
-                    return source, msg, txc_df, gr.update(visible=True)
-                
-                msg = f"📂 Project '{data['name']}' loaded. (Source file not found on disk)"
-                return None, msg, txc_df, gr.update(visible=True)
-            except Exception as e: return None, f"❌ Error: {e}", None, gr.update(visible=False)
-
-        def check_myanmar(self, text: str) -> str:
-            if not text: return "### Script Status: 😶 No text"
-            is_my = any(0x1000 <= ord(c) <= 0x109F for c in text)
-            if is_my: return "### Script Status: ✅ **Myanmar Script Detected**"
-            else: return "### Script Status: ⚠️ **English/Latin Detected** (Needs Translation)"
-
-        def load_for_prosody(self, project_choice: str) -> Tuple[Optional[str], str, str, str, str, gr.update]:
-            if not project_choice: return None, "❌ Select a project.", "", "", ONLINE_VOICES[0], gr.update(choices=[])
-            try:
-                pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
-                if not data or not data["lines"]: return None, "❌ No data.", "", "", ONLINE_VOICES[0], gr.update(choices=[])
-                
-                self.current_project_id = pid
-                lines = data["lines"]
-                choices = [f"L{i+1}: {l['text'].replace('\n', ' ')[:60]}..." for i, l in enumerate(lines)]
-                
-                line = lines[0]
-                text = line.get("text", "")
-                source = line.get("source_text", text)
-                voice = line.get("voice", ONLINE_VOICES[0])
-                ref_audio = line.get("ref_audio")
-                
-                msg = f"✅ Project '{data['name']}' loaded. {len(lines)} lines available for experimentation."
-                status = self.check_myanmar(text)
-                return ref_audio, f"{msg}\n{status}", text, source, voice, gr.update(choices=choices, value=choices[0])
-            except Exception as e: return None, f"❌ Error: {e}", "", "", ONLINE_VOICES[0], gr.update(choices=[])
-
-        def on_prosody_line_change(self, line_idx_str: str) -> Tuple[Optional[str], str, str, str]:
-            if not line_idx_str or self.current_project_id is None: return None, "", "", ONLINE_VOICES[0]
-            try:
-                idx = int(line_idx_str.split(":")[0][1:]) - 1
-                data = self.db.load_project(self.current_project_id)
-                if not data or idx >= len(data["lines"]): return None, "", "", ONLINE_VOICES[0]
-                
-                line = data["lines"][idx]
-                text = line.get("text", "")
-                status = self.check_myanmar(text)
-                return (
-                    line.get("ref_audio"), 
-                    text, 
-                    line.get("source_text", line.get("text", "")), 
-                    line.get("voice", ONLINE_VOICES[0]),
-                    status
-                )
-            except: return None, "", "", ONLINE_VOICES[0], ""
-
-        def load_for_quick_tts(self, project_choice: str) -> Tuple[str, str]:
-            if not project_choice: return "", "❌ Select a project."
-            try:
-                pid = int(project_choice.split(":")[0][1:])
-                data = self.db.load_project(pid)
-                if not data or not data["lines"]: return "", "❌ No data."
-                
-                text = data["lines"][0].get("text", "")
-                return text, f"✅ Loaded text from {data['name']}"
-            except Exception as e: return "", f"❌ Error: {e}"
-
-        async def bulk_translate_gemini(self, trl_df, api_key, enable_multimodal=True, progress=gr.Progress()):
-            if trl_df is None: yield trl_df, "❌ No project loaded."; return
-            from tts_translator import AITranslator
-            import hashlib
-            
-            sample_text = "".join(trl_df["Original Text"].head(5).astype(str))
-            file_hash = hashlib.md5(sample_text.encode()).hexdigest()[:10]
-            checkpoint_path = f".checkpoint_{file_hash}.json"
-            
-            checkpoint = {}
-            if os.path.exists(checkpoint_path):
-                try:
-                    with open(checkpoint_path, "r") as f: checkpoint = json.load(f)
-                    translated_count = 0
-                    for idx, translation in checkpoint.items():
-                        idx_int = int(idx)
-                        if idx_int < len(trl_df):
-                            trl_df.at[idx_int, "Myanmar Translation"] = translation
-                            translated_count += 1
-                    if translated_count > 0:
-                        yield trl_df, f"♻️ Recovered {translated_count} lines from checkpoint."
-                except: pass
-
-            config = self.get_ai_config("gemini", scope="translation")
-            translator = AITranslator(api_key=api_key or None, rate_config=config, db=self.db, system_prompt=config.get("system_prompt"))
-            
-            project_data = self.db.load_project(self.current_project_id) if self.current_project_id else None
-            
-            all_lines = []
-            for i, row in trl_df.iterrows():
-                if str(i) in checkpoint: continue
-                all_lines.append((i, row["Original Text"]))
-            
-            if not all_lines:
-                yield trl_df, "✅ All lines already translated."; return
-                
-            batch_size = 20
-            batches = [all_lines[i : i + batch_size] for i in range(0, len(all_lines), batch_size)]
-            
-            yield trl_df, f"⏳ Starting translation of {len(all_lines)} lines in {len(batches)} batches..."
-            
-            for i, batch in progress.tqdm(enumerate(batches), desc="Translating batches..."):
-                audio_map = {}
-                if enable_multimodal and project_data:
-                    for idx, _ in batch:
-                        if idx < len(project_data["lines"]):
-                            ref = project_data["lines"][idx].get("ref_audio")
-                            if ref: audio_map[idx] = ref
-                
-                logger.info(f"🌍 Translating Batch {i+1}/{len(batches)}...")
-                res, status = await translator.translate_batch_async(batch, audio_map=audio_map)
-                if res:
-                    logger.info(f"✅ Batch {i+1} Success ({len(res)} lines).")
-                    checkpoint.update({str(k): v for k, v in res.items()})
-                    try:
-                        with open(checkpoint_path, "w") as f: json.dump(checkpoint, f)
-                    except: pass
-                    
-                    for idx, translation in res.items():
-                        trl_df.at[idx, "Myanmar Translation"] = translation
-                    yield trl_df, f"⏳ Translated batch {i+1}/{len(batches)}..."
-                else:
-                    logger.error(f"❌ Batch {i+1} Failed: {status}")
-                    yield trl_df, f"⚠️ Batch {i+1} failed: {status}"
-            
-            if os.path.exists(checkpoint_path): os.remove(checkpoint_path)
-            yield trl_df, f"✅ Done! {len(checkpoint)} total lines translated."
-
-        def save_translations(self, trl_df):
-            if self.current_project_id is None: return "❌ No active project ID."
-            try:
-                data = self.db.load_project(self.current_project_id)
-                lines = data["lines"]
-                
-                if isinstance(trl_df, dict):
-                    headers = trl_df.get("headers", [])
-                    data_rows = trl_df.get("data", [])
-                    try:
-                        trans_idx = headers.index("Myanmar Translation")
-                    except ValueError:
-                        return "❌ Error: 'Myanmar Translation' column not found."
-                    for i, row in enumerate(data_rows):
-                        if i < len(lines):
-                            lines[i]["text"] = str(row[trans_idx])
-                elif hasattr(trl_df, "iterrows"):
-                    for i, row in trl_df.iterrows():
-                        if i < len(lines):
-                            lines[i]["text"] = str(row["Myanmar Translation"])
-                else:
-                    return f"❌ Error: Unsupported format: {type(trl_df)}"
-
-                self.db.save_project_state(self.current_project_id, lines)
-                return f"💾 Saved translations for project ID: {self.current_project_id}"
-            except Exception as e: return f"❌ Save Error: {e}"
-
-        def update_studio_mode(self, mode):
-            """Updates UI visibility, guidance, and voice choices for the Dubbing Studio."""
-            m = mode.split()[0].lower().replace("🎬", "").replace("🤖", "") # hybrid, online, cinematic, ai-mode, offline, espeak
-            
-            # Visibility logic
-            show_engine = gr.update(visible=(m in ["hybrid", "offline"]))
-            show_persona = gr.update(visible=(m in ["hybrid", "online", "cinematic", "ai-mode"]))
-            show_ref = gr.update(visible=(m in ["cinematic", "ai-mode"]))
-            
-            # Voice filter based on mode
-            if m in ["cinematic", "ai-mode"]:
-                voices = CINEMATIC_VOICES
-            elif m in ["hybrid", "online"]:
-                voices = HYBRID_VOICES
-            elif m == "espeak":
-                voices = ["espeak-ng"]
-            else:
-                voices = OFFLINE_VOICES
-                
-            voice_upd = gr.update(choices=voices, value=voices[0])
-
-            # Info logic
-            infos = {
-                "hybrid": "🔀 **Hybrid Strategy**: Uses Cloud AI (Gemini) for high quality, with Local MMS-TTS as fallback. Best for general use.",
-                "online": "🌐 **Online Strategy**: Pure Cloud synthesis using Microsoft Edge-TTS or Gemini. Requires internet.",
-                "cinematic": "🤖 **AI-Mode Strategy**: High-fidelity emotional prosody using Gemini Live. Supports character personas and reference audio bridges.",
-                "ai-mode": "🤖 **AI-Mode Strategy**: High-fidelity emotional prosody using Gemini Live. Supports character personas and reference audio bridges.",
-                "offline": "💾 **Offline Strategy**: Pure local synthesis using Meta MMS-TTS. No internet required, high privacy.",
-                "espeak": "🔊 **Espeak Strategy**: Ultra-low resource CPU synthesis. Good for slow hardware or basic accessibility."
-            }
-            info_text = infos.get(m, "Select a strategy.")
-            
-            return show_engine, show_persona, show_ref, info_text, voice_upd
-
-        def save_transcription_edits(self, txc_df):
-            if self.current_project_id is None: return "❌ No active project ID."
-            try:
-                data = self.db.load_project(self.current_project_id)
-                lines = data["lines"]
-                
-                if isinstance(txc_df, dict):
-                    headers = txc_df.get("headers", [])
-                    data_rows = txc_df.get("data", [])
-                    try:
-                        transcription_idx = headers.index("Transcription")
-                    except ValueError:
-                        return "❌ Error: 'Transcription' column not found in table."
-                        
-                    for i, row in enumerate(data_rows):
-                        if i < len(lines):
-                            lines[i]["text"] = str(row[transcription_idx])
-                elif hasattr(txc_df, "iterrows"):
-                    for i, row in txc_df.iterrows():
-                        if i < len(lines):
-                            lines[i]["text"] = str(row["Transcription"])
-                else:
-                    return f"❌ Error: Unsupported format: {type(txc_df)}"
-
-                self.db.save_project_state(self.current_project_id, lines)
-                return f"💾 Saved transcription edits for project ID: {self.current_project_id}"
-            except Exception as e: return f"❌ Save Error: {e}"
-
-        async def run_actor_analysis(self, audio_file, srt_df=None):
-            if not audio_file: return "### ❌ Please upload media first.", srt_df
-            from tts_translator import AITranslator
-            config = self.get_ai_config("gemini", scope="translation")
-            api_key = self._load_api_key()
-            if not api_key: return "### ❌ Gemini API Key not found.", srt_df
-            
-            # Prepare script lines if available (handle both Studio and Transcriber table formats)
-            script_lines = []
-            if srt_df is not None and len(srt_df) > 0:
-                text_col = "Text" if "Text" in srt_df.columns else "Transcription"
-                for i, row in srt_df.iterrows():
-                    script_lines.append({"line_index": i, "text": row[text_col]})
-
-            analyzer = AITranslator(api_key=api_key, rate_config=config, db=self.db)
-            result, status = await analyzer.analyze_speakers(audio_file.name, script_lines=script_lines if script_lines else None)
-            
-            if not result: return f"### ❌ Analysis Failed: {status}", srt_df
-            
-            profiles = result.get("profiles", result) if isinstance(result, dict) else result
-            mapping = result.get("mapping", {}) if isinstance(result, dict) else {}
-            
-            # Store profiles for later mapping if we are in Discovery Mode
-            if not mapping:
-                self.last_detected_profiles = profiles
-
-            md = "### 🎭 AI Actor Analysis Result\n\n| ID | Gender | Age | Persona | Traits |\n|---|---|---|---|---|\n"
-            profile_lookup = {}
-            for p in profiles:
-                name = p.get('name')
-                persona = p.get('persona')
-                profile_lookup[name] = persona
-                md += f"| {name} | {p.get('gender')} | {p.get('age_group')} | {persona} | {p.get('traits')} |\n"
-            
-            # Auto-correct personas in the table if mapping is present
-            if mapping and srt_df is not None:
-                new_df = srt_df.copy()
-                for line_id, spk_name in mapping.items():
-                    try:
-                        idx = int(line_id.replace("L", "")) - 1
-                        persona_text = profile_lookup.get(spk_name, "")
-                        if 0 <= idx < len(new_df):
-                            if "Persona" in new_df.columns:
-                                new_df.at[idx, "Persona"] = persona_text
-                            # Store in temporary mapping for the next project save
-                            self.temp_persona_mapping[idx] = persona_text
-                            self.voice_persona_map[idx] = persona_text
-                    except: continue
-                srt_df = new_df
-                md += "\n\n✅ **Auto-corrected personas for each line in the table!**"
-
-            md += "\n\n**Note:** These personas will be used during synthesis in Cinematic Mode."
-            return md, srt_df
-
-        async def run_prompter_analysis(self, srt_df, target_lang):
-            if srt_df is None or len(srt_df) == 0: 
-                yield None, "❌ Load a project first.", None
-                return
-            from tts_translator import AITranslator
-            
-            # 1. Group lines by Scene ID
-            scenes = {}
-            for i, row in srt_df.iterrows():
-                scene_id = str(row.get("Scene", "")).strip()
-                if not scene_id: continue
-                if scene_id not in scenes: scenes[scene_id] = []
-                scenes[scene_id].append({
-                    "text": row["Text"],
-                    "start_sec": row["Start"],
-                    "duration_sec": row["Dur"],
-                    "persona": row.get("Persona", "")
-                })
-            
-            if not scenes: 
-                yield None, "❌ No Scene IDs found in the Dubbing Studio table.", None
-                return
-            
-            # 2. Initialize AI
-            config = self.get_ai_config("gemini", scope="prompter")
-            api_key = self._load_api_key()
-            analyzer = AITranslator(api_key=api_key, rate_config=config, db=self.db, system_prompt=config.get("system_prompt"))
-            
-            results = []
-            yield None, f"⏳ Analyzing {len(scenes)} scenes...", None
-            
-            for sid, lines in scenes.items():
-                try:
-                    content, status = await analyzer.generate_scene_content(sid, lines, target_lang=target_lang)
-                    recap_audio = None
-                    if content:
-                        recap_text = content.get("recap", "")
-                        results.append([sid, content.get("video_prompt", ""), recap_text])
-                        # 🎙️ Automatically synthesize the recap
-                        yield pd.DataFrame(results, columns=["Scene", "AI Video Prompt", "AI Narrative Recap"]), f"🎙️ Narrating Scene {sid} recap...", None
-                        recap_audio = await self.synthesize_recap(recap_text, target_lang)
-                        # 💾 Save to Database
-                        if self.current_project_id:
-                            self.db.save_scene_analysis(
-                                self.current_project_id, 
-                                sid, 
-                                content.get("video_prompt", ""), 
-                                recap_text, 
-                                recap_audio or ""
-                            )
-                    else:
-                        results.append([sid, f"Error: {status}", ""])
-                except Exception as e:
-                    results.append([sid, f"Fatal Error: {e}", ""])
-                
-                yield pd.DataFrame(results, columns=["Scene", "AI Video Prompt", "AI Narrative Recap"]), f"✅ Processed Scene {sid}", recap_audio
-            
-            yield pd.DataFrame(results, columns=["Scene", "AI Video Prompt", "AI Narrative Recap"]), "🏁 Analysis Complete.", None
-
-        def load_prompter_data(self, project_id):
-            """Loads saved scene analysis from the database into the Prompter table."""
-            if not project_id: return None, "No project selected.", None
-            data = self.db.get_project_analysis(project_id)
-            if not data: return None, "No saved analysis found for this project.", None
-            
-            results = []
-            latest_audio = None
-            for r in data:
-                results.append([r["scene_id"], r["video_prompt"], r["narrative_recap"]])
-                if r["recap_audio_path"]: latest_audio = r["recap_audio_path"]
-            
-            df = pd.DataFrame(results, columns=["Scene", "AI Video Prompt", "AI Narrative Recap"])
-            return df, f"✅ Loaded {len(results)} scenes from database.", latest_audio
-        
-        async def synthesize_recap(self, text, lang):
-            """Synthesizes the recap text in the appropriate language."""
-            if not text: return None
-            # Map UI language to tts_orchestrator script/voice
-            lang_map = {
-                "Myanmar": ("myanmar", "Nilar"),
-                "English": ("latin", "Andrew"),
-                "Thai": ("latin", "Premwadee"),
-                "Chinese": ("latin", "Xiaoxiao")
-            }
-            script, voice = lang_map.get(lang, ("latin", "Andrew"))
-            
-            from tts_orchestrator import synthesize_segment
-            p_config = self.get_ai_config(scope="prosody")
-            waveform, sr, _ = await synthesize_segment(text, script, mode="online", voice_type=voice, ai_config=p_config)
-            
-            if waveform is not None:
-                path = os.path.join("./recaps", f"recap_{int(time.time())}.wav")
-                from tts_utils import write_wav
-                write_wav(path, waveform, sr)
-                logger.info(f"✅ Recap audio saved to: {path}")
-                return path
-            return None
-
-        def export_prompts_to_txt(self, df: pd.DataFrame) -> str:
-            if df is None or df.empty: return "No prompts to export."
-            lines = []
-            for _, row in df.iterrows():
-                lines.append(f"### SCENE {row['Scene']}")
-                lines.append(f"PROMPT: {row.get('AI Video Prompt', '')}")
-                lines.append(f"RECAP: {row.get('AI Narrative Recap', '')}")
-                lines.append("-" * 20)
-            return "\n".join(lines)
-
-        def export_prompts_to_json(self, df: pd.DataFrame) -> str:
-            if df is None or df.empty: return json.dumps({"error": "No data"})
-            return df.to_json(orient="records", indent=4)
-
-        def delete_db_project(self, project_choice):
-            if not project_choice: return "❌ Select a project."
-            try:
-                pid = int(project_choice.split(":")[0][1:])
-                if self.db.delete_project(pid):
-                    if self.current_project_id == pid:
-                        self.current_project_id = None
-                    return f"🗑️ Project {pid} deleted."
-                return "❌ Delete failed."
-            except Exception as e: return f"❌ Error: {e}"
-
-        # ── Phase 8 & 10: AI-First Handlers ──
-        async def scan_actors_ai_first(self, srt_df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, str]:
-            """Scans source audio for actors and populates the Character Registry table."""
-            if not self.current_project_id: return pd.DataFrame(), pd.DataFrame(), "❌ Please load a project first."
-            data = self.db.load_project(self.current_project_id)
-            source_file = data.get("source_file")
-            if not source_file or not os.path.exists(source_file):
-                return pd.DataFrame(), pd.DataFrame(), "❌ Original source audio file not found."
-            
-            # Use the existing analyze_speakers logic
-            from tts_translator import AITranslator
-            config = self.get_ai_config("gemini", scope="translation")
-            api_key = self._load_api_key()
-            if not api_key: return pd.DataFrame(), pd.DataFrame(), "❌ Gemini API Key not found."
-            
-            script_lines = []
-            if srt_df is not None and not srt_df.empty:
-                text_col = "Text" if "Text" in srt_df.columns else ("Myanmar Text" if "Myanmar Text" in srt_df.columns else srt_df.columns[3] if len(srt_df.columns) > 3 else "")
-                for i, row in srt_df.iterrows():
-                    script_lines.append({"line_index": i, "text": row.get(text_col, "")})
-            else:
-                # Direct database fallback! Robust against unpopulated Transcriber UI tabs!
-                for l in data.get("lines", []):
-                    script_lines.append({"line_index": l.get("line_index", 0), "text": l.get("text", "")})
-            
-            analyzer = AITranslator(api_key=api_key, rate_config=config, db=self.db)
-            result, status = await analyzer.analyze_speakers(source_file, script_lines=script_lines)
-            if not result: return pd.DataFrame(), pd.DataFrame(), f"❌ Scan Failed: {status}"
-            
-            profiles = result.get("profiles", result) if isinstance(result, dict) else result
-            mapping = result.get("mapping", {}) if isinstance(result, dict) else {}
-            
-            # Map speaker name to list of line indexes (0-based)
-            speaker_to_line_indices = {}
-            if isinstance(mapping, dict):
-                for line_id, spk_name in mapping.items():
-                    try:
-                        idx = int(str(line_id).upper().replace("L", "")) - 1
-                        if spk_name not in speaker_to_line_indices:
-                            speaker_to_line_indices[spk_name] = []
-                        speaker_to_line_indices[spk_name].append(idx)
-                    except Exception:
-                        continue
-            elif isinstance(mapping, list):
-                for item in mapping:
-                    if isinstance(item, dict):
-                        line_id = item.get("line_id")
-                        spk_name = item.get("speaker_name")
-                        if line_id and spk_name:
-                            try:
-                                idx = int(str(line_id).upper().replace("L", "")) - 1
-                                if spk_name not in speaker_to_line_indices:
-                                    speaker_to_line_indices[spk_name] = []
-                                speaker_to_line_indices[spk_name].append(idx)
-                            except Exception:
-                                continue
-
-            # Smart Gender-to-Voice mapping lists
-            female_voices = ["Aoede 🤖", "Kore 🤖"]
-            male_voices = ["Puck 🤖", "Charon 🤖", "Fenrir 🤖"]
-            female_idx = 0
-            male_idx = 0
-            generic_idx = 0
-
-            registry_data = []
-            for i, p in enumerate(profiles):
-                detected_gender = str(p.get("gender", "Unknown")).strip().capitalize()
-                
-                # Intelligent voice assignment based on detected gender
-                if detected_gender == "Female":
-                    voice = female_voices[female_idx % len(female_voices)]
-                    female_idx += 1
-                elif detected_gender == "Male":
-                    voice = male_voices[male_idx % len(male_voices)]
-                    male_idx += 1
-                else:
-                    voice = CINEMATIC_VOICES[generic_idx % len(CINEMATIC_VOICES)]
-                    generic_idx += 1
-
-                spk_name = p.get("name", f"Actor_{i+1}")
-                spk_line_ids = speaker_to_line_indices.get(spk_name, [])
-                
-                # Add to DB registry
-                self.db.upsert_character(
-                    project_id=self.current_project_id,
-                    character_name=spk_name,
-                    gender=p.get("gender", "Unknown"),
-                    voice_name=voice,
-                    persona=p.get("persona", ""),
-                    line_ids=spk_line_ids
-                )
-                
-                # Update project_lines voice in SQLite for these line IDs
-                try:
-                    with self.db._get_connection() as conn:
-                        cursor = conn.cursor()
-                        for idx in spk_line_ids:
-                            cursor.execute('''
-                                UPDATE project_lines
-                                SET voice = ?, persona = ?
-                                WHERE project_id = ? AND line_index = ?
-                            ''', (voice, p.get("persona", ""), self.current_project_id, idx))
-                        conn.commit()
-                except Exception as db_err:
-                    from tts_logger import logger
-                    logger.error(f"Failed to update project lines with scanned voices: {db_err}")
-                
-                # Update in-memory state
-                for idx in spk_line_ids:
-                    self.voice_map[idx] = voice
-                    self.voice_persona_map[idx] = p.get("persona", "")
-                
-                registry_data.append([
-                    spk_name, 
-                    p.get("gender", "Unknown"), 
-                    voice, 
-                    p.get("persona", ""), 
-                    int(len(spk_line_ids))
-                ])
-                
-            df = pd.DataFrame(registry_data, columns=["Name", "Gender", "Voice", "Persona", "Line Count"])
-            
-            # Reconstruct updated review_df to sync the Voice and Character columns in the UI
-            review_data = []
-            updated_data = self.db.load_project(self.current_project_id)
-            lines = updated_data.get("lines", [])
-            chars = self.db.get_character_registry(self.current_project_id)
-            
-            for idx, line in enumerate(lines):
-                char_name = "Narrator"
-                assigned_voice = str(line.get("voice", "") or "Kore")
-                for c in chars:
-                    c_line_ids = c.get("line_ids", [])
-                    if isinstance(c_line_ids, str):
-                        try:
-                            c_line_ids = json.loads(c_line_ids)
-                        except Exception:
-                            c_line_ids = []
-                    c_line_ids = c_line_ids or []
-                    if idx in c_line_ids:
-                        char_name = str(c.get("character_name", "Narrator") or "Narrator")
-                        assigned_voice = str(c.get("voice_name", "Kore") or "Kore")
-                        break
-                
-                review_data.append([
-                    False,
-                    f"L{idx+1}",
-                    float(line.get("start_sec", 0.0) or 0.0),
-                    float(line.get("duration_sec", 0.0) or 0.0),
-                    assigned_voice,
-                    char_name,
-                    str(line.get("text", "") or ""),
-                    str(line.get("as_spoken_text", "") or ""),
-                    1.0,
-                    "Ready",
-                    str(line.get("ref_audio", "") or "")
-                ])
-            
-            review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-            
-            return df, review_df, f"✅ Scanned {len(profiles)} actors."
-
-        async def run_ai_first_batch_ui(self, cast_mode: str, single_voice: str, single_persona: str, single_char_name: str, registry_df: pd.DataFrame, srt_df: pd.DataFrame, length_adjust: str, thinking_level: str = "medium", progress=gr.Progress()) -> Tuple[pd.DataFrame, str]:
-            if not self.current_project_id: return pd.DataFrame(), "❌ Please load a project first."
-            data = self.db.load_project(self.current_project_id)
-            source_file = data.get("source_file")
-            if not source_file or not os.path.exists(source_file):
-                return pd.DataFrame(), "❌ Original source audio file not found."
-            
-            from tts_ai_first import run_ai_first_batch
-            
-            is_single = (cast_mode == "Single Character")
-            character_registry = {}
-            if not is_single:
-                # 🧠 E2E Character Voice Mapping:
-                # 1. Load mappings from SQLite DB (to retrieve exact character names and custom personas)
-                db_chars = self.db.get_character_registry(self.current_project_id)
-                char_personas = {}
-                for char in db_chars:
-                    char_name = char.get("character_name", "")
-                    char_personas[char_name.lower()] = char.get("persona", "")
-                    
-                    line_ids = char.get("line_ids", [])
-                    if isinstance(line_ids, str):
-                        try:
-                            line_ids = json.loads(line_ids)
-                        except Exception:
-                            line_ids = []
-                    for l_id in (line_ids or []):
-                        try:
-                            l_idx = int(l_id)
-                            character_registry[l_idx] = {
-                                "character_name": char_name,
-                                "voice_name": char.get("voice_name", "Kore"),
-                                "persona": char.get("persona", "")
-                            }
-                        except Exception:
-                            continue
-
-                # 2. Overwrite / merge with direct UI selections in srt_df (to support dynamic manual changes)
-                if srt_df is not None:
-                    for i, row in srt_df.iterrows():
-                        row_voice = row.get("Voice")
-                        row_char = row.get("Character")
-                        if row_voice and row_char:
-                            # Normalize voice name to strip emojis (e.g. "Aoede 🤖" -> "Aoede")
-                            normalized_voice = str(row_voice).split(" ")[0].strip()
-                            char_name_str = str(row_char).strip()
-                            
-                            # Retrieve persona for this character name
-                            persona_str = char_personas.get(char_name_str.lower(), "")
-                            
-                            character_registry[i] = {
-                                "character_name": char_name_str,
-                                "voice_name": normalized_voice,
-                                "persona": persona_str
-                            }
-            
-            srt_entries = []
-            if srt_df is not None:
-                # Resolve the text column dynamically to prevent KeyErrors
-                text_col = "Myanmar Text" if "Myanmar Text" in srt_df.columns else ("Text" if "Text" in srt_df.columns else srt_df.columns[5] if len(srt_df.columns) > 5 else "")
-                for i, row in srt_df.iterrows():
-                    srt_entries.append({
-                        "line_index": i,
-                        "start_sec": float(row["Start"]),
-                        "duration_sec": float(row["Dur"]),
-                        "text": str(row.get(text_col, ""))
-                    })
-            
-            def p_callback(curr, tot, msg):
-                progress((curr, tot), desc=msg)
-                
-            api_key = self._load_api_key()
-            out_dir = os.path.join(self.output_dir, f"ai_first_{self.current_project_id}")
-            
-            disable_stretch = (length_adjust == "Keep Natural AI Voice Speed (Disable Length Adjustment)")
-            pure_natural = (length_adjust == "Pure Natural AI Voice (No Local Crop/Pad/Stretch)")
-            
-            dubbed_path, srt_path, review_data = await run_ai_first_batch(
-                source_audio_path=source_file,
-                srt_entries=srt_entries,
-                character_registry=character_registry,
-                output_dir=out_dir,
-                api_key=api_key,
-                single_voice=single_voice,
-                single_persona=single_persona,
-                is_single_character=is_single,
-                progress_callback=p_callback,
-                disable_stretch=disable_stretch,
-                pure_natural=pure_natural,
-                thinking_level=thinking_level
-            )
-            
-            if not review_data:
-                return pd.DataFrame(), "❌ AI-First batch failed."
-                
-            # Sync the new As-Spoken transcribes and segment properties back to SQLite persistence
-            db_lines = data.get("lines", [])
-            for r in review_data:
-                l_idx = r["line_index"]
-                if l_idx < len(db_lines):
-                    db_lines[l_idx]["as_spoken_text"] = r.get("as_spoken_text", "")
-                    db_lines[l_idx]["speed"] = r["stretch_ratio"]
-                    db_lines[l_idx]["ref_audio"] = r["audio_path"]
-                    db_lines[l_idx]["voice"] = r["voice"]
-            self.db.save_project_state(self.current_project_id, db_lines)
-            self.as_spoken_map = {i: l.get("as_spoken_text", "") for i, l in enumerate(db_lines)}
-            self.ref_audio_map = {i: l.get("ref_audio", "") for i, l in enumerate(db_lines)}
-                
-            rows = []
-            for r in review_data:
-                rows.append([
-                    False,
-                    f"L{r['line_index']+1}", 
-                    r["start_sec"], 
-                    r["duration_sec"], 
-                    r["voice"], 
-                    r["character"], 
-                    r["myanmar_text"], 
-                    r.get("as_spoken_text", ""),
-                    r["stretch_ratio"], 
-                    r["status"], 
-                    r["audio_path"]
-                ])
-                
-            df = pd.DataFrame(rows, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-            return df, f"✅ AI-First Batch Complete! Audio saved to: {dubbed_path}"
-            
-        def apply_vocal_multipliers_ui(self, srt_df: pd.DataFrame, line_idx_str: str, pitch_val: int, speed_val: float) -> Tuple[pd.DataFrame, str, gr.update]:
-            """Applies time stretching and pitch shifting locally offline via Librosa and NumPy."""
-            if not self.current_project_id:
-                return srt_df, "❌ Please load a project first.", gr.update()
-            if not line_idx_str:
-                return srt_df, "❌ Please select a line to preview.", gr.update()
-                
-            try:
-                idx = int(line_idx_str.split(":")[0][1:]) - 1
-                
-                # Fetch project details to load the base rendered WAV file
-                proj_data = self.db.load_project(self.current_project_id)
-                lines = proj_data.get("lines", [])
-                if idx >= len(lines):
-                    return srt_df, "❌ Invalid line index.", gr.update()
-                    
-                line_data = lines[idx]
-                
-                # Check for dubbed/synthesized Myanmar segments first to prevent using original English/source audio!
-                dubbed_candidates = [
-                    # AI-First segments (0-indexed)
-                    os.path.join(self.output_dir, f"ai_first_{self.current_project_id}", "segments", f"seg_{idx:04d}.wav"),
-                    # AI-First segments (1-indexed)
-                    os.path.join(self.output_dir, f"ai_first_{self.current_project_id}", "segments", f"seg_{idx+1:04d}.wav"),
-                    # Standard segments (0-indexed)
-                    os.path.join(self.output_dir, "projects", f"proj_{self.current_project_id}", f"seg_{idx:04d}.wav"),
-                    # Standard segments (1-indexed)
-                    os.path.join(self.output_dir, "projects", f"proj_{self.current_project_id}", f"seg_{idx+1:04d}.wav"),
-                ]
-                
-                base_audio_path = None
-                for path in dubbed_candidates:
-                    if os.path.exists(path):
-                        base_audio_path = path
-                        break
-                        
-                if not base_audio_path or not os.path.exists(base_audio_path):
-                    # Fallback to ref_audio if no dubbed segment is found
-                    base_audio_path = line_data.get("ref_audio", "")
-                    
-                if not base_audio_path or not os.path.exists(base_audio_path):
-                    return srt_df, f"❌ Base rendered audio not found. Please render this line first in AI-Auto or Standard Render.", gr.update()
-                
-                # Load pre-rendered base audio
-                from scipy.io import wavfile  # type: ignore
-                sr, audio_np = wavfile.read(base_audio_path)
-                if audio_np.dtype != np.float32:
-                    audio_np = audio_np.astype(np.float32) / 32768.0
-                    
-                # Apply local offline Vocal Multipliers: Speed & Pitch Shifting
-                from tts_utils import change_speed, shift_pitch, write_wav
-                
-                # 1. Pitch Shift
-                processed = shift_pitch(audio_np, n_semitones=float(pitch_val))
-                
-                # 2. Time Stretch
-                processed = change_speed(processed, speed=float(speed_val), use_librosa=True)
-                
-                # Save preview to local temp path
-                proj_out_dir = os.path.join(self.output_dir, "projects", f"proj_{self.current_project_id}")
-                os.makedirs(proj_out_dir, exist_ok=True)
-                preview_path = os.path.join(proj_out_dir, f"dsp_preview_{idx+1:04d}.wav")
-                
-                write_wav(preview_path, processed, sr)
-                logger.info(f"🔊 Local DSP Multipliers applied: pitch={pitch_val}st, speed={speed_val}x -> saved {preview_path}")
-                
-                # Persist the multipliers back to sqlite and our in-memory mappings
-                self.pitch_map[idx] = int(pitch_val)
-                self.speed_map[idx] = float(speed_val)
-                
-                # Save to database
-                db_registry = self.db.load_project(self.current_project_id)
-                db_lines = db_registry.get("lines", [])
-                for i, l in enumerate(db_lines):
-                    l["pitch"] = self.pitch_map.get(i, l.get("pitch", 0))
-                    l["speed"] = self.speed_map.get(i, l.get("speed", 1.0))
-                self.db.save_project_state(self.current_project_id, db_lines)
-                
-                # Update srt_df in UI
-                srt_df = srt_df.copy()
-                srt_df.at[idx, "Pitch"] = int(pitch_val)
-                srt_df.at[idx, "Speed"] = float(speed_val)
-                
-                return srt_df, f"🔊 Applied vocal multipliers for Line L{idx+1} successfully!", gr.update(value=preview_path)
-            except Exception as e:
-                logger.error(f"Failed to apply local DSP vocal multipliers: {e}")
-                return srt_df, f"❌ DSP processing failed: {e}", gr.update()
-
-        def compile_master_timeline_ui(self, srt_df: pd.DataFrame, bgm_obj: Any, format_studio: str, bgm_vol: float, cinematic_blend: bool = True, progress=gr.Progress()) -> Tuple[Optional[str], str]:
-            """Compiles all pre-rendered segments and local Vocal Multipliers into a single master timeline offline."""
-            if not self.current_project_id:
-                return None, "❌ Please load a project first."
-            if srt_df is None or len(srt_df) == 0:
-                return None, "❌ No timeline data."
-                
-            try:
-                # Load project information
-                proj_data = self.db.load_project(self.current_project_id)
-                lines = proj_data.get("lines", [])
-                
-                final_sr = 16000
-                output_buffer = np.zeros(0, dtype=np.float32)
-                
-                from scipy.io import wavfile  # type: ignore
-                from tts_utils import change_speed, shift_pitch, mix_audio, write_wav
-                
-                # Fetch segments and multipliers
-                for idx, (_, row) in enumerate(srt_df.iterrows()):
-                    start_sec = float(row["Start"])
-                    dur_sec = float(row["Dur"])
-                    pitch_val = int(row["Pitch"])
-                    speed_val = float(row["Speed"])
-                    
-                    line_data = lines[idx]
-                    
-                    # Check for dubbed/synthesized Myanmar segments first to prevent using original English/source audio!
-                    dubbed_candidates = [
-                        # AI-First segments (0-indexed)
-                        os.path.join(self.output_dir, f"ai_first_{self.current_project_id}", "segments", f"seg_{idx:04d}.wav"),
-                        # AI-First segments (1-indexed)
-                        os.path.join(self.output_dir, f"ai_first_{self.current_project_id}", "segments", f"seg_{idx+1:04d}.wav"),
-                        # Standard segments (0-indexed)
-                        os.path.join(self.output_dir, "projects", f"proj_{self.current_project_id}", f"seg_{idx:04d}.wav"),
-                        # Standard segments (1-indexed)
-                        os.path.join(self.output_dir, "projects", f"proj_{self.current_project_id}", f"seg_{idx+1:04d}.wav"),
-                    ]
-                    
-                    base_audio_path = None
-                    for path in dubbed_candidates:
-                        if os.path.exists(path):
-                            base_audio_path = path
-                            break
-                            
-                    if not base_audio_path or not os.path.exists(base_audio_path):
-                        # Fallback to ref_audio if no dubbed segment is found
-                        base_audio_path = line_data.get("ref_audio", "")
-                        
-                    if not base_audio_path or not os.path.exists(base_audio_path):
-                        logger.warning(f"Segment L{idx+1} audio not rendered yet, skipping from mixdown.")
-                        continue
-                            
-                    # Load wav
-                    sr, audio_np = wavfile.read(base_audio_path)
-                    if audio_np.dtype != np.float32:
-                        audio_np = audio_np.astype(np.float32) / 32768.0
-                        
-                    # Apply Vocal Multipliers: Pitch Shift & Speed Stretch at original sample rate sr
-                    processed = shift_pitch(audio_np, n_semitones=float(pitch_val))
-                    processed = change_speed(processed, speed=float(speed_val), use_librosa=True)
-                    
-                    if sr != final_sr:
-                        # Simple resample to 16kHz after applying DSP effects
-                        old_indices = np.arange(len(processed))
-                        new_indices = np.linspace(0, len(processed)-1, int(len(processed) * final_sr / sr))
-                        processed = np.interp(new_indices, old_indices, processed).astype(np.float32)
-                        
-                    if not cinematic_blend:
-                        # ✂️ Strict Time Alignment: Truncate if audio is longer than target duration
-                        max_samples = int(dur_sec * final_sr)
-                        if len(processed) > max_samples:
-                            processed = processed[:max_samples]
-                            if len(processed) > 100:
-                                processed[-100:] *= np.linspace(1.0, 0.0, 100)
-                            
-                    # Add to master timeline output buffer
-                    s_idx = int(start_sec * final_sr)
-                    e_idx = s_idx + len(processed)
-                    if e_idx > len(output_buffer):
-                        padding = np.zeros(e_idx - len(output_buffer), dtype=np.float32)
-                        output_buffer = np.concatenate([output_buffer, padding])
-                    output_buffer[s_idx:e_idx] += processed
-                    
-                if len(output_buffer) == 0:
-                    return None, "❌ No rendered audio files found in this project. Please synthesize them first."
-                    
-                # Mix background music (BGM)
-                if bgm_obj is not None:
-                    output_buffer = mix_audio(output_buffer, bgm_obj.name, bgm_vol, final_sr)
-                    
-                # Normalize peak volume
-                peak = np.max(np.abs(output_buffer))
-                if peak > 1.0:
-                    output_buffer /= peak
-                    
-                # Write final output master file
-                wav_p = os.path.join(self.output_dir, "projects", f"proj_{self.current_project_id}", f"master_mixdown_{int(time.time())}.wav")
-                os.makedirs(os.path.dirname(wav_p), exist_ok=True)
-                write_wav(wav_p, output_buffer, final_sr)
-                
-                if format_studio == "MP3":
-                    from tts_utils import convert_to_mp3
-                    mp3 = wav_p.replace(".wav", ".mp3")
-                    if convert_to_mp3(wav_p, mp3):
-                        os.remove(wav_p)
-                        wav_p = mp3
-                        
-                dur = round(len(output_buffer) / final_sr, 2)
-                self.history.add("Master Mixdown", {"duration": dur, "output": wav_p, "info": "Done"}, source="Studio")
-                
-                return wav_p, f"🎉 Dubbed Master Mixdown compiled successfully! Total Duration: {dur}s."
-            except Exception as e:
-                logger.error(f"Failed to compile master timeline: {e}")
-                return None, f"❌ Timeline compilation failed: {e}"
-
-        async def re_render_ai_first_lines(self, review_df: pd.DataFrame, length_adjust: str, thinking_level: str = "medium", progress=gr.Progress()) -> Tuple[pd.DataFrame, str]:
-            """
-            Phase 10: Iterates through the Review Table, re-renders lines that have modified Myanmar text,
-            applies the duration-based local speed stretch, saves clips, and re-assembles the final timeline.
-            """
-            if review_df is None or review_df.empty:
-                return review_df, "❌ No review data loaded."
-            
-            review_df = self.normalize_dataframe_columns(review_df)
-                
-            from tts_orchestrator import synthesize_segment
-            from tts_utils import write_wav
-            from tts_ai_first import post_process_line
-            
-            data = self.db.load_project(self.current_project_id)
-            if not data:
-                return self.denormalize_dataframe_columns(review_df), "❌ Active project not found in database."
-
-            db_lines = data.get("lines", [])
-            total = len(review_df)
-            rendered_count = 0
-            
-            disable_stretch = (length_adjust == "Keep Natural AI Voice Speed (Disable Length Adjustment)")
-            pure_natural = (length_adjust == "Pure Natural AI Voice (No Local Crop/Pad/Stretch)")
-            
-            out_dir = os.path.join(self.output_dir, f"ai_first_{self.current_project_id}")
-            segments_dir = os.path.join(out_dir, "segments")
-            os.makedirs(segments_dir, exist_ok=True)
-            
-            dubbed_segments = []
-            sample_rate = 24000
-            
-            # Fetch all characters once to sync any manual Character cell edits back to SQLite
-            chars = self.db.get_character_registry(self.current_project_id)
-            
-            for i, row in review_df.iterrows():
-                line_idx = i
-                duration_sec = float(row["Dur"])
-                myanmar_text = str(row["Myanmar Text"])
-                voice = str(row["Voice"])
-                char_name = str(row.get("Character", "Narrator"))
-                
-                # Normalize voice name (strip emoji/suffix: e.g. "Aoede 🤖" -> "Aoede")
-                norm_voice = voice.split(" ")[0].strip()
-                
-                # 🧠 Sync manual Character/Voice changes from the UI table cell edit back to SQLite Character Registry
-                if char_name != "Narrator" and char_name != "":
-                    # Find if this character exists in the registry
-                    existing_char = None
-                    for c in chars:
-                        if c.get("character_name") == char_name:
-                            existing_char = c
-                            break
-                    if existing_char:
-                        # Append this line_idx to line_ids if not present
-                        l_ids = existing_char.get("line_ids", [])
-                        if isinstance(l_ids, str):
-                            try: l_ids = json.loads(l_ids)
-                            except: l_ids = []
-                        l_ids = l_ids or []
-                        if line_idx not in l_ids:
-                            l_ids.append(line_idx)
-                            self.db.upsert_character(
-                                project_id=self.current_project_id,
-                                character_name=char_name,
-                                gender=existing_char.get("gender", "Female"),
-                                voice_name=voice,
-                                persona=existing_char.get("persona", ""),
-                                line_ids=l_ids
-                            )
-                            # Remove this line_idx from other character registries
-                            for c in chars:
-                                if c.get("character_name") != char_name:
-                                    c_lids = c.get("line_ids", [])
-                                    if isinstance(c_lids, str):
-                                        try: c_lids = json.loads(c_lids)
-                                        except: c_lids = []
-                                    c_lids = c_lids or []
-                                    if line_idx in c_lids:
-                                        c_lids.remove(line_idx)
-                                        self.db.upsert_character(
-                                            project_id=self.current_project_id,
-                                            character_name=c.get("character_name"),
-                                            gender=c.get("gender", "Female"),
-                                            voice_name=c.get("voice_name", "Kore"),
-                                            persona=c.get("persona", ""),
-                                            line_ids=c_lids
-                                        )
-                    else:
-                        # Create new character registry entry for this actor
-                        self.db.upsert_character(
-                            project_id=self.current_project_id,
-                            character_name=char_name,
-                            gender="Female",
-                            voice_name=voice,
-                            persona="",
-                            line_ids=[line_idx]
-                        )
-                        # Re-load updated characters list
-                        chars = self.db.get_character_registry(self.current_project_id)
-                
-                # Fetch custom persona for this line from database registries (by matching char_name)
-                persona = ""
-                for c in chars:
-                    if c.get("character_name") == char_name:
-                        persona = c.get("persona", "")
-                        break
-                
-                seg_path = os.path.join(segments_dir, f"seg_{line_idx:04d}.wav")
-                
-                # Detect manual Myanmar Text change vs SQLite to trigger re-rendering
-                old_text = ""
-                if line_idx < len(db_lines):
-                    old_text = db_lines[line_idx].get("text", "")
-                    
-                text_changed = (myanmar_text.strip() != old_text.strip())
-                
-                if text_changed or not os.path.exists(seg_path):
-                    progress((line_idx, total), desc=f"Re-rendering Line L{line_idx+1} ({norm_voice})...")
-                    
-                    # Resolve offline vs online engine voice configurations
-                    if "🤖" in voice:
-                        # Cinematic high-quality online voice
-                        from tts_orchestrator import synthesize_segment
-                        p_config = self.get_ai_config(scope="prosody")
-                        p_config["pitch"] = 0
-                        p_config["speed"] = 1.0
-                        waveform, sr, _ = await synthesize_segment(
-                            text=myanmar_text,
-                            script="myanmar",
-                            mode="online",
-                            voice_type=norm_voice,
-                            ai_config=p_config
-                        )
-                    else:
-                        # Offline MMS-TTS / Espeak / Edge standard routing
-                        from tts_orchestrator import synthesize_segment
-                        waveform, sr, _ = await synthesize_segment(
-                            text=myanmar_text,
-                            script="myanmar",
-                            mode="offline",
-                            voice_type="Nilar" if "Nilar" in voice else "Thiha" if "Thiha" in voice else voice,
-                            ai_config={"pitch": 0, "speed": 1.0}
-                        )
-                        
-                    if waveform is not None:
-                        # Post-process, apply auto stretch & save local audio segment
-                        aligned, clean_text, capped, status = post_process_line(
-                            waveform, sr, myanmar_text, duration_sec, 
-                            disable_stretch=disable_stretch,
-                            pure_natural=pure_natural
-                        )
-                        write_wav(seg_path, aligned, sr)
-                        sample_rate = sr
-                        
-                        review_df.at[line_idx, "Ratio"] = round(capped, 3)
-                        review_df.at[line_idx, "Status"] = status
-                        review_df.at[line_idx, "Audio Path"] = seg_path
-                        
-                        if line_idx < len(db_lines):
-                            db_lines[line_idx]["text"] = clean_text
-                            db_lines[line_idx]["voice"] = voice
-                        rendered_count += 1
-                
-                if os.path.exists(seg_path):
-                    from pydub import AudioSegment as PydubSeg
-                    seg_aud = PydubSeg.from_file(seg_path)
-                    dubbed_segments.append(np.frombuffer(seg_aud.raw_data, dtype=np.int16).astype(np.float32) / 32768.0)
-                else:
-                    dubbed_segments.append(np.zeros(int(duration_sec * sample_rate), dtype=np.float32))
-
-            self.db.save_project_state(self.current_project_id, db_lines)
-
-            if dubbed_segments:
-                full_audio = np.concatenate(dubbed_segments)
-                dubbed_path = os.path.join(out_dir, "dubbed_audio.wav")
-                write_wav(dubbed_path, full_audio, sample_rate)
-                logger.info(f"✅ Re-assembled dubbed audio: {dubbed_path}")
-                
-            return self.denormalize_dataframe_columns(review_df), f"✅ Re-rendered {rendered_count} modified lines. Final track re-assembled."
-
-        def clear_db_history(self):
-            self.db.clear_history()
-            return "🗑️ History cleared."
-
-        def clear_full_database(self):
-            self.db.clear_all_data()
-            self.current_project_id = None
-            return "💥 Database cleaned: All projects, history, and usage logs deleted."
-
-        def group_lines_as_scene(self, current_df: pd.DataFrame, start_line: int, end_line: int, scene_id: str) -> Tuple[pd.DataFrame, str]:
-            """
-            Phase 10 Scene Grouper:
-            Groups a range of consecutive lines (1-indexed) under a given Scene ID.
-            """
-            if current_df is None or current_df.empty: 
-                return pd.DataFrame() if current_df is None else current_df, "❌ No project loaded."
-            if not scene_id:
-                return current_df, "❌ Please enter a Scene ID."
-            
-            try:
-                start_idx = int(start_line) - 1
-                end_idx = int(end_line) - 1
-            except ValueError:
-                return current_df, "❌ Start Line and End Line must be integers."
-            
-            if start_idx < 0 or end_idx >= len(current_df) or start_idx > end_idx:
-                return current_df, f"❌ Invalid line range: {start_line} to {end_line}. Project has {len(current_df)} lines."
-            
-            for idx in range(start_idx, end_idx + 1):
-                self.scene_map[idx] = scene_id
-                current_df.at[idx, "Scene"] = scene_id
-                
-            return current_df, f"✅ Successfully grouped L{start_line} to L{end_line} as '{scene_id}'!"
-
-        def save_ai_config(self, model, rpm, tpm, rpd, vendor="gemini", scope="translation", system_prompt=None):
-            existing = self.get_ai_config(vendor, scope)
-            config = {
-                "vendor": vendor,
-                "model": model,
-                "rpm": int(rpm),
-                "tpm": int(tpm),
-                "rpd": int(rpd),
-                "system_prompt": system_prompt if system_prompt is not None else existing.get("system_prompt")
-            }
-            self.db.set_setting(f"ai_config_{scope}_{vendor}", json.dumps(config))
-            return f"✅ {scope.title()} Config for {vendor} ({model}) saved."
-
-        def get_ai_config(self, vendor="gemini", scope="translation"):
-            raw = self.db.get_setting(f"ai_config_{scope}_{vendor}")
-            if raw: return json.loads(raw)
-            
-            if scope == "translation":
-                return {
-                    "vendor": "gemini", "model": "gemini-3.1-flash-lite", "rpm": 15, "tpm": 1000000, "rpd": 1500,
-                    "system_prompt": "Role: Professional English to Myanmar translator. \nSTRICT RULES: \n1. MANDATORY TRANSLATION: You MUST translate the text into natural Myanmar Unicode. \n2. FORMAT: Return ONLY a raw JSON array of objects with 'id' and 'text'. \n3. PRESERVE EMOTION: If audio context is provided, analyze the tone, emotion, and pacing to choose the most appropriate Myanmar words."
-                }
-            elif scope == "prompter":
-                return {
-                    "vendor": "gemini", "model": "gemini-3.1-flash-lite", "rpm": 15, "tpm": 1000000, "rpd": 1500,
-                    "system_prompt": "You are a professional Hollywood screenwriter, director, and cinematographer. Analyze the scene dialogs, pacing, and speaker personas to generate highly detailed cinematic prompts for AI video generators (like Sora/Runway) and a dramatic narrative story recap in the target language."
-                }
-            else:
-                return {
-                    "vendor": "gemini", "model": "gemini-3.1-flash-live-preview", "rpm": 15, "tpm": 1000000, "rpd": 1500,
-                    "system_prompt": "You are a professional Myanmar dubbing artist. Your task is to listen to the provided original audio and synthesize the provided Myanmar text while perfectly mimicking the emotional tone, pacing, pitch, and prosody of the original speaker. Output ONLY the synthesized audio in Myanmar."
-                }
-
-        def save_ai_prompt(self, scope, system_prompt, vendor="gemini"):
-            config = self.get_ai_config(vendor, scope)
-            config["system_prompt"] = system_prompt
-            self.db.set_setting(f"ai_config_{scope}_{vendor}", json.dumps(config))
-            return f"✅ {scope.title()} system prompt saved."
-
-        def reset_ai_prompt(self, scope, vendor="gemini"):
-            if scope == "translation":
-                default_prompt = "Role: Professional English to Myanmar translator. \nSTRICT RULES: \n1. MANDATORY TRANSLATION: You MUST translate the text into natural Myanmar Unicode. \n2. FORMAT: Return ONLY a raw JSON array of objects with 'id' and 'text'. \n3. PRESERVE EMOTION: If audio context is provided, analyze the tone, emotion, and pacing to choose the most appropriate Myanmar words."
-            elif scope == "prompter":
-                default_prompt = "You are a professional Hollywood screenwriter, director, and cinematographer. Analyze the scene dialogs, pacing, and speaker personas to generate highly detailed cinematic prompts for AI video generators (like Sora/Runway) and a dramatic narrative story recap in the target language."
-            else:
-                default_prompt = "You are a professional Myanmar dubbing artist. Your task is to listen to the provided original audio and synthesize the provided Myanmar text while perfectly mimicking the emotional tone, pacing, pitch, and prosody of the original speaker. Output ONLY the synthesized audio in Myanmar."
-            
-            self.save_ai_prompt(scope, default_prompt, vendor)
-            return default_prompt, f"🔄 {scope.title()} prompt reset to default."
-
-        def get_usage_tracker(self, vendor="gemini"):
-            from tts_translator import get_usage_report
-            return get_usage_report(self.db, vendor)
-
-        async def auto_translate(self, df, api_key):
-            if df is None: 
-                logger.warning("⚠️ Translation attempt with no project loaded.")
-                return df, "❌ Load a project first."
-            from tts_translator import auto_translate_srt
-            config = self.get_ai_config("gemini")
-            logger.info(f"📡 Starting Translation via {config.get('vendor', 'gemini')}...")
-            new_df, status = await auto_translate_srt(df, api_key, rate_limit_config=config, db=self.db)
-            return new_df, status
-
-        def sync_table_to_state(self, df):
-            if df is None: return "Ready"
-            for i, row in df.iterrows():
-                if "Line" not in row or str(row["Line"]).strip() == "": continue
-                try:
-                    idx = int(str(row["Line"]).replace("L", "")) - 1
-                except Exception:
-                    continue
-                if "Text" in row: self.text_map[idx] = str(row["Text"])
-                if "Voice" in row: self.voice_map[idx] = str(row["Voice"])
-                if "Pitch" in row: self.pitch_map[idx] = int(row["Pitch"])
-                if "Vol" in row: self.volume_map[idx] = float(row["Vol"])
-                if "Speed" in row: self.speed_map[idx] = float(row["Speed"])
-                if "Scene" in row: self.scene_map[idx] = str(row["Scene"])
-                if "Persona" in row: self.voice_persona_map[idx] = str(row["Persona"])
-            return "✅ Table Synced"
-
-        def conform_project_subtitles_ui(self, df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, str]:
-            empty_rev = pd.DataFrame(columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-            empty_srt = pd.DataFrame(columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
-            empty_prompter_srt = pd.DataFrame(columns=["Scene", "Line", "Text", "Persona", "Start", "Dur", "Voice"])
-
-            if df is None or len(df) == 0: 
-                return empty_rev, empty_srt, empty_prompter_srt, "❌ No data."
-            
-            self.push_undo_snapshot()
-            updated = 0
-            dest_col = "Myanmar Text" if "Myanmar Text" in df.columns else "Text"
-            for i, row in df.iterrows():
-                spoken = str(row.get("As-Spoken", "")).strip()
-                if spoken and spoken != "-" and spoken != "(Not rendered)" and spoken != "nan":
-                    df.at[i, dest_col] = spoken
-                    updated += 1
-                    
-                    if "Line" in row and str(row["Line"]).strip() != "":
-                        try:
-                            idx = int(str(row["Line"]).replace("L", "")) - 1
-                            self.text_map[idx] = spoken
-                        except: pass
-            
-            # Save the conformed subtitles directly to the SQLite database
-            if self.current_project_id:
-                try:
-                    db_registry = self.db.load_project(self.current_project_id)
-                    db_lines = db_registry.get("lines", [])
-                    for idx in range(min(len(db_lines), len(self.text_map))):
-                        db_lines[idx]["text"] = self.text_map.get(idx, db_lines[idx]["text"])
-                        db_lines[idx]["source_text"] = self.text_map.get(idx, db_lines[idx]["text"])
-                    self.db.save_project_state(self.current_project_id, db_lines)
-                except Exception as db_err:
-                    logger.error(f"Failed to auto-save conformed subtitles to DB: {db_err}")
-
-            # Reconstruct updated DataFrames for ALL three tabs:
-            try:
-                db_registry = self.db.load_project(self.current_project_id)
-                lines = db_registry.get("lines", []) if db_registry else []
-                chars = self.db.get_character_registry(self.current_project_id) if self.current_project_id else []
-                
-                # Build review_df
-                review_data = []
-                for i, l in enumerate(lines):
-                    char_name = "Narrator"
-                    assigned_voice = str(l.get("voice", "") or "Kore")
-                    for c in chars:
-                        try:
-                            c_line_ids = c.get("line_ids", [])
-                            if isinstance(c_line_ids, str):
-                                c_line_ids = json.loads(c_line_ids)
-                            c_line_ids = c_line_ids or []
-                            if i in c_line_ids:
-                                char_name = str(c.get("character_name", "Narrator") or "Narrator")
-                                assigned_voice = str(c.get("voice_name", "Kore") or "Kore")
-                                break
-                        except: pass
-                    
-                    conformed_text = self.text_map.get(i, l.get("text", ""))
-                    review_data.append([
-                        False, f"L{i+1}", float(l.get("start_sec", 0.0) or 0.0), float(l.get("duration_sec", 0.0) or 0.0),
-                        assigned_voice, char_name, conformed_text, str(l.get("as_spoken_text", "") or ""), 1.0, "Ready", str(l.get("ref_audio", "") or "")
-                    ])
-                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-                
-                # Build srt_df
-                srt_data = []
-                for i, l in enumerate(lines):
-                    conformed_text = self.text_map.get(i, l.get("text", ""))
-                    srt_data.append([
-                        f"L{i+1}", l["start_sec"], l["duration_sec"], l.get("speed", 1.0), l["pitch"], l["volume"],
-                        conformed_text, l["voice"], l.get("scene_id", "")
-                    ])
-                srt_df = pd.DataFrame(srt_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
-                
-                # Build prompter_srt_df
-                prompter_srt_data = []
-                for i, l in enumerate(lines):
-                    conformed_text = self.text_map.get(i, l.get("text", ""))
-                    prompter_srt_data.append([
-                        l.get("scene_id", ""), f"L{i+1}", conformed_text, l.get("persona", ""),
-                        l["start_sec"], l["duration_sec"], l["voice"]
-                    ])
-                prompter_srt_df = pd.DataFrame(prompter_srt_data, columns=["Scene", "Line", "Text", "Persona", "Start", "Dur", "Voice"])
-                
-                msg = f"✅ Conformed {updated} subtitles to voice! All workspace tables (Dubbing Timeline, AI-Auto Review, Video Prompter) synced and saved to DB."
-                return review_df, srt_df, prompter_srt_df, msg
-            except Exception as e:
-                logger.error(f"Failed to rebuild tables after conformance: {e}")
-                return empty_rev, empty_srt, empty_prompter_srt, f"⚠️ Conformed, but sync failed: {e}"
-
-        async def regenerate_selected_line_ui(
-            self,
-            srt_df: pd.DataFrame,
-            line_idx_str: str,
-            modification_text: str,
-            voice_assigned: str,
-            persona_text: str
-        ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, str, gr.update, str]:
-            empty_rev = pd.DataFrame(columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-            empty_srt = pd.DataFrame(columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
-            empty_prompter_srt = pd.DataFrame(columns=["Scene", "Line", "Text", "Persona", "Start", "Dur", "Voice"])
-
-            if not self.current_project_id:
-                return empty_rev, empty_srt, empty_prompter_srt, "", gr.update(), "❌ Error: Connect workspace first."
-            if not line_idx_str:
-                return empty_rev, empty_srt, empty_prompter_srt, "", gr.update(), "❌ Error: Select a line to regenerate."
-            if not modification_text or modification_text.strip() == "":
-                return empty_rev, empty_srt, empty_prompter_srt, "", gr.update(), "❌ Error: Target script cannot be empty."
-
-            try:
-                idx = int(line_idx_str.split(":")[0][1:]) - 1
-            except Exception as e:
-                return empty_rev, empty_srt, empty_prompter_srt, "", gr.update(), f"❌ Error parsing line selection: {e}"
-
-            try:
-                # 1. Load project state
-                db_registry = self.db.load_project(self.current_project_id)
-                if not db_registry:
-                    return empty_rev, empty_srt, empty_prompter_srt, "", gr.update(), "❌ Error: Project registry not found."
-                
-                lines = db_registry.get("lines", [])
-                if idx < 0 or idx >= len(lines):
-                    return empty_rev, empty_srt, empty_prompter_srt, "", gr.update(), f"❌ Error: Line L{idx+1} out of bounds."
-                
-                line_data = lines[idx]
-                
-                # Fetch original source audio (English)
-                source_audio_path = db_registry.get("source_audio_path", "")
-                if not source_audio_path or not os.path.exists(source_audio_path):
-                    # Try finding it in output directory
-                    source_audio_path = os.path.join(self.output_dir, f"ai_first_{self.current_project_id}", "source.wav")
-                    if not os.path.exists(source_audio_path):
-                        return empty_rev, empty_srt, empty_prompter_srt, "", gr.update(), "❌ Error: Original source English audio file not found on disk."
-
-                # Get API credentials and limiter config
-                prosody_config = self.get_ai_config(scope="prosody")
-                api_key = prosody_config.get("api_key", "")
-                if not api_key:
-                    # Fallback to general settings api key
-                    api_key = self.settings.get("api_key", "")
-                if not api_key:
-                    return empty_rev, empty_srt, empty_prompter_srt, "", gr.update(), "❌ Error: API Key is missing. Add it in AI settings."
-
-                from tts_translator import RateLimiter
-                prosody_limiter = RateLimiter(
-                    vendor=prosody_config.get("vendor", "gemini"),
-                    rpm=prosody_config.get("rpm", 15),
-                    tpm=prosody_config.get("tpm", 1000000),
-                    rpd=prosody_config.get("rpd", 1500),
-                    db=self.db
-                )
-
-                # Character name mapping
-                chars = self.db.get_character_registry(self.current_project_id)
-                char_name = "Narrator"
-                for c in chars:
-                    try:
-                        c_line_ids = c.get("line_ids", [])
-                        if isinstance(c_line_ids, str):
-                            c_line_ids = json.loads(c_line_ids)
-                        c_line_ids = c_line_ids or []
-                        if idx in c_line_ids:
-                            char_name = str(c.get("character_name", "Narrator") or "Narrator")
-                            break
-                    except: pass
-
-                # AI-First segments directory
-                project_dir = os.path.join(self.output_dir, f"ai_first_{self.current_project_id}")
-                
-                # 2. Call our surgical regeneration engine!
-                from tts_ai_first import regenerate_single_segment_ai_first
-                new_wav_path, new_as_spoken, stretch_ratio = await regenerate_single_segment_ai_first(
-                    source_audio_path=source_audio_path,
-                    line_index=idx,
-                    start_sec=float(line_data["start_sec"]),
-                    duration_sec=float(line_data["duration_sec"]),
-                    target_text=modification_text,
-                    voice=voice_assigned,
-                    persona=persona_text,
-                    character_name=char_name,
-                    output_dir=project_dir,
-                    api_key=api_key,
-                    thinking_level="minimal",
-                    rate_limiter=prosody_limiter,
-                    custom_system_prompt=None
-                )
-                
-                # 3. Save new values back to database in-place!
-                lines[idx]["text"] = modification_text
-                lines[idx]["source_text"] = modification_text
-                lines[idx]["as_spoken_text"] = new_as_spoken
-                lines[idx]["voice"] = voice_assigned
-                lines[idx]["persona"] = persona_text
-                lines[idx]["speed"] = float(stretch_ratio)
-                lines[idx]["ref_audio"] = new_wav_path
-                
-                self.db.save_project_state(self.current_project_id, lines)
-                
-                # Update our in-memory maps!
-                self.text_map[idx] = modification_text
-                self.as_spoken_map[idx] = new_as_spoken
-                self.voice_map[idx] = voice_assigned
-                self.voice_persona_map[idx] = persona_text
-                self.speed_map[idx] = float(stretch_ratio)
-                self.ref_audio_map[idx] = new_wav_path
-
-                # 4. Master track compile! Silently mix down in background
-                from pydub import AudioSegment as PydubSeg
-                from tts_utils import write_wav
-                
-                # Read and assemble all rendered segments to rebuild dubbed_audio.wav
-                dubbed_segments = []
-                sample_rate = 24000
-                
-                for i in range(len(lines)):
-                    seg_file = os.path.join(project_dir, "segments", f"seg_{i:04d}.wav")
-                    if os.path.exists(seg_file):
-                        try:
-                            from scipy.io import wavfile
-                            sr, audio_np = wavfile.read(seg_file)
-                            dubbed_segments.append(audio_np)
-                            sample_rate = sr
-                        except:
-                            # Fallback if unreadable or blank
-                            dur = float(lines[i]["duration_sec"])
-                            dubbed_segments.append(np.zeros(int(dur * sample_rate), dtype=np.int16))
-                    else:
-                        dur = float(lines[i]["duration_sec"])
-                        dubbed_segments.append(np.zeros(int(dur * sample_rate), dtype=np.int16))
-                
-                if dubbed_segments:
-                    full_audio = np.concatenate(dubbed_segments)
-                    dubbed_path = os.path.join(project_dir, "dubbed_audio.wav")
-                    write_wav(dubbed_path, full_audio, sample_rate)
-                    
-                    # Update master Myanmar srt file
-                    srt_path = os.path.join(project_dir, "myanmar_subtitles.srt")
-                    from tts_utils import write_srt
-                    write_srt([{"start_sec": float(l["start_sec"]), "duration_sec": float(l["duration_sec"]), "text": l["text"]} for l in lines], srt_path)
-
-                # 5. Rebuild synchronized DataFrames
-                # review_df
-                review_data = []
-                for i, l in enumerate(lines):
-                    l_char = "Narrator"
-                    l_voice = str(l.get("voice", "") or "Kore")
-                    for c in chars:
-                        try:
-                            c_line_ids = c.get("line_ids", [])
-                            if isinstance(c_line_ids, str):
-                                c_line_ids = json.loads(c_line_ids)
-                            c_line_ids = c_line_ids or []
-                            if i in c_line_ids:
-                                l_char = str(c.get("character_name", "Narrator") or "Narrator")
-                                break
-                        except: pass
-                    
-                    review_data.append([
-                        False, f"L{i+1}", float(l.get("start_sec", 0.0)), float(l.get("duration_sec", 0.0)),
-                        l_voice, l_char, l.get("text", ""), str(l.get("as_spoken_text", "")),
-                        round(float(l.get("speed", 1.0)), 3), "Ready", str(l.get("ref_audio", ""))
-                    ])
-                review_df = pd.DataFrame(review_data, columns=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"])
-
-                # srt_df
-                srt_data = []
-                for i, l in enumerate(lines):
-                    srt_data.append([
-                        f"L{i+1}", l["start_sec"], l["duration_sec"], l.get("speed", 1.0), l["pitch"], l["volume"],
-                        l["text"], l["voice"], l.get("scene_id", "")
-                    ])
-                srt_df = pd.DataFrame(srt_data, columns=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "Voice", "Scene"])
-
-                # prompter_srt_df
-                prompter_srt_data = []
-                for i, l in enumerate(lines):
-                    prompter_srt_data.append([
-                        l.get("scene_id", ""), f"L{i+1}", l["text"], l.get("persona", ""),
-                        l["start_sec"], l["duration_sec"], l["voice"]
-                    ])
-                prompter_srt_df = pd.DataFrame(prompter_srt_data, columns=["Scene", "Line", "Text", "Persona", "Start", "Dur", "Voice"])
-
-                success_msg = f"🎉 Surgical Dubbing Success! Surgically regenerated Line L{idx+1} using {voice_assigned} ({persona_text}) with exact syllables."
-                return review_df, srt_df, prompter_srt_df, new_as_spoken, gr.update(value=new_wav_path), success_msg
-
-            except Exception as e:
-                logger.error(f"Surgical Dubbing Failure: {e}")
-                return empty_rev, empty_srt, empty_prompter_srt, "", gr.update(), f"❌ Surgical Dubbing Failure: {e}"
-
-        async def synthesize_studio(self, srt_table, file_obj, bgm_obj, engine_studio, format_studio, bgm_vol, engine_mode, strip_spk, safe_mode, use_librosa, no_scale, preview_idx_str=None, progress=gr.Progress()):
-            import asyncio
-            is_preview = preview_idx_str is not None and preview_idx_str != ""
-            if not is_preview: logger.info("🚀 STARTING DUBBING JOB")
-            
-            if srt_table is None or len(srt_table) == 0: yield None, "No data.", self.get_history_data(); return
-            self.sync_table_to_state(srt_table)
-            
-            prosody_config = self.get_ai_config(scope="prosody")
-            from tts_translator import RateLimiter
-            prosody_limiter = RateLimiter(
-                vendor=prosody_config.get("vendor", "gemini"),
-                rpm=prosody_config.get("rpm", 15),
-                tpm=prosody_config.get("tpm", 1000000),
-                rpd=prosody_config.get("rpd", 1500),
-                db=self.db
-            )
-            
-            target_rows = [] # List of (row_data, original_idx)
-            if is_preview:
-                prev_idx = int(preview_idx_str.split(":")[0][1:]) - 1
-                target_rows = [(srt_table.iloc[prev_idx], prev_idx)]
-            else:
-                target_rows = [(r, i) for i, r in srt_table.iterrows()]
-            
-            final_sr = 16000; output_buffer = np.zeros(0, dtype=np.float32)
-            use_onnx = (engine_studio == "Optimized")
-            if use_onnx and self.onnx_engine is None:
-                from tts_onnx import ONNXTTSEngine
-                self.onnx_engine = ONNXTTSEngine()
-
-            results_map = {}
-            semaphore = asyncio.Semaphore(1) 
-            
-            async def process_line(row_data, idx):
-                async with semaphore:
-                    row = row_data
-                    row_idx = idx
-                    voice = self.voice_map.get(row_idx, HYBRID_VOICES[0])
-                    shift = self.pitch_map.get(row_idx, 0)
-                    vol   = self.volume_map.get(row_idx, 1.0)
-                    target_dur = float(row["Dur"])
-                    ref_aud = self.ref_audio_map.get(row_idx, "")
-                    persona = self.voice_persona_map.get(row_idx, "")
-                    
-                    text = self.text_map.get(row_idx, str(row["Text"]))
-                    if safe_mode and row_idx in self.source_text_cache:
-                        text = self.source_text_cache[row_idx]
-                    
-                    if strip_spk and ":" in text[:30]:
-                        parts = text.split(":", 1)
-                        if len(parts[0].split()) <= 3: text = parts[1].strip()
-                    
-                    voice_type = self.get_voice_type(voice)
-                    effective_mode = engine_mode.lower().split()[0]
-                    if voice_type == "offline" and effective_mode not in ("offline", "espeak"): effective_mode = "offline"
-                    effective_mode_base = effective_mode
-                    
-                    async def get_wave(t, r="+0%"):
-                        is_pure_my = any(0x1000 <= ord(c) <= 0x109F for c in t)
-                        if is_pure_my: return await synthesize_segment(t, "myanmar", mode=effective_mode_base, voice_type=voice_type, voice=voice, rate=r, reference_audio=ref_aud, ai_config=prosody_config, rate_limiter=prosody_limiter, persona=persona)
-                        else:
-                            segments = segment_text(t); ws = []; srate = 16000; spk_texts = []
-                            for t_seg, script in segments:
-                                w, sr, s_text = await synthesize_segment(t_seg, script, mode=effective_mode_base, voice_type=voice_type, voice=voice, rate=r, reference_audio=ref_aud, ai_config=prosody_config, rate_limiter=prosody_limiter, persona=persona)
-                                if w is not None: ws.append(w); srate = sr; spk_texts.append(s_text)
-                            return (np.concatenate(ws) if ws else None), srate, " ".join(spk_texts)
-
-                    waveform, sr, spoken_text = await get_wave(text, "+0%")
-                    
-                    if waveform is not None and effective_mode_base in ("hybrid", "online"):
-                        current_dur = len(waveform) / sr
-                        speed_needed = current_dur / target_dur
-                        if speed_needed < 0.85 or speed_needed > 1.15:
-                            native_percent = max(-50, min(100, int((speed_needed - 1.0) * 100)))
-                            waveform, sr, spoken_text = await get_wave(text, f"{native_percent:+d}%")
-
-                    # Save As-Spoken CC if available
-                    if spoken_text and spoken_text != text:
-                        self.source_text_cache[row_idx] = spoken_text
-
-                    if waveform is not None:
-                        if vol != 1.0: waveform *= vol
-                        if shift != 0:
-                            from tts_utils import pitch_shift
-                            waveform = await asyncio.to_thread(pitch_shift, waveform, sr, shift)
-                        return idx, (waveform, sr, spoken_text)
-                    return idx, (None, 0, "")
-
-            tasks = []
-            for row_list, original_idx in target_rows:
-                tasks.append(process_line(row_list, original_idx))
-            
-            for future in asyncio.as_completed(tasks):
-                idx, result = await future
-                results_map[idx] = result
-                yield None, f"⚡ Rendering: {len(results_map)}/{len(target_rows)} lines processed...", self.get_history_data()
-
-            for i in range(len(target_rows)):
-                row_data, original_idx = target_rows[i]
-                waveform, sr, s_text = results_map.get(original_idx, (None, 0, ""))
-                
-                if waveform is not None:
-                    final_sr = sr
-                    target_dur = float(row_data[2])
-                    current_dur = len(waveform) / sr
-                    
-                    speed = max(0.5, min(2.5, current_dur / target_dur))
-                    if abs(speed - 1.0) > 0.01 and not no_scale:
-                        from tts_utils import change_speed
-                        waveform = await asyncio.to_thread(change_speed, waveform, speed, use_librosa=use_librosa)
-                    
-                    if is_preview: 
-                        output_buffer = waveform
-                    else:
-                        # ✂️ Strict Time Alignment: Truncate if audio is longer than target duration
-                        max_samples = int(target_dur * final_sr)
-                        if len(waveform) > max_samples:
-                            waveform = waveform[:max_samples]
-                            # Add a tiny fade out to prevent clicks
-                            if len(waveform) > 100:
-                                waveform[-100:] *= np.linspace(1.0, 0.0, 100)
-                        
-                        start_sec = float(row_data[1])
-                        s_idx = int(start_sec * final_sr)
-                        e_idx = s_idx + len(waveform)
-                        if e_idx > len(output_buffer):
-                            padding = np.zeros(e_idx - len(output_buffer), dtype=np.float32)
-                            output_buffer = np.concatenate([output_buffer, padding])
-                        output_buffer[s_idx:e_idx] += waveform
-
-            if not is_preview and bgm_obj is not None: 
-                output_buffer = mix_audio(output_buffer, bgm_obj.name, bgm_vol, final_sr)
-            
-            peak = np.max(np.abs(output_buffer))
-            if peak > 1.0: output_buffer /= peak
-            
-            wav_p = os.path.join(self.output_dir, f"render_{int(time.time())}.wav")
-            write_wav(wav_p, output_buffer, final_sr)
-            
-            if format_studio == "MP3":
-                mp3 = wav_p.replace(".wav", ".mp3")
-                if convert_to_mp3(wav_p, mp3): 
-                    os.remove(wav_p)
-                    wav_p = mp3
-            
-            dur = round(len(output_buffer) / final_sr, 2)
-            self.history.add("Studio Render", {"duration": dur, "output": wav_p, "info": "Done"}, source="Studio")
-            yield wav_p, "Done", self.get_history_data()
-
-        async def synthesize_studio_preview(self, srt_table, file_obj, bgm_obj, engine_studio, format_studio, bgm_vol, engine_mode, strip_spk, safe_mode, use_librosa, no_scale, preview_idx_str):
-            async for out in self.synthesize_studio(srt_table, file_obj, bgm_obj, engine_studio, format_studio, bgm_vol, engine_mode, strip_spk, safe_mode, use_librosa, no_scale, preview_idx_str=preview_idx_str):
-                yield out
-
-        async def synthesize_lab(self, text, ref_audio, voice, style):
-            if not text.strip() or not ref_audio: yield None, "❌ Error: Need both text and reference audio.", self.get_history_data(); return
-            yield None, "🌉 Analyzing prosody and generating emotional speech...", self.get_history_data()
-            
-            p_config = self.get_ai_config(scope="prosody")
-            waveform, final_sr, _ = await synthesize_segment(text, "myanmar", mode="cinematic", voice_type=voice, reference_audio=ref_audio, ai_config=p_config)
-            if waveform is None: yield None, "❌ Synthesis Failed", self.get_history_data(); return
-            
-            path = os.path.join(self.output_dir, f"lab_{int(time.time())}.wav")
-            from tts_utils import write_wav
-            write_wav(path, waveform, final_sr)
-            
-            dur = round(len(waveform) / final_sr, 2)
-            self.history.add(text[:50], {"duration": dur, "output": path, "info": "Lab Result"}, source="Lab")
-            yield path, "✅ Emotional Synthesis Complete", self.get_history_data()
-
-        async def translate_one_line(self, text):
-            if not text.strip(): return ""
-            from tts_translator import AITranslator
-            config = self.get_ai_config("gemini")
-            translator = AITranslator(rate_config=config, db=self.db)
-            res, status = await translator.translate_batch_async([(0, text)])
-            if res and 0 in res: return res[0]
-            return text
-
-        async def run_transcription(self, audio_file, lang, engine, gap_threshold=0.8, max_words=15):
-            if not audio_file:
-                yield gr.update(visible=False), "❌ Please upload an audio or video file first.", None
-                return
-            
-            # Reset temporary mappings for a fresh transcription
-            self.voice_persona_map = {}
-            # self.temp_persona_mapping is NOT reset here because we want to USE what was scanned 
-            # by SCAN AI ACTORS earlier in the same session.
-            
-            yield gr.update(visible=False), "🎙️ Transcription in progress... (this may take a minute)", None
-            
-            from tts_transcriber import process_transcription_to_srt, slice_audio_for_prosody
-            
-            ts = int(time.time())
-            base = os.path.splitext(os.path.basename(audio_file))[0]
-            srt_path = os.path.join(self.output_dir, f"{base}_{ts}.srt")
-            clips_dir = os.path.join(self.output_dir, f"prosody_clips_{ts}")
-            
-            status, segments = process_transcription_to_srt(
-                audio_file, srt_path, engine=engine, lang=lang,
-                gap_threshold=float(gap_threshold), max_words=int(max_words)
-            )
-            if not status:
-                yield gr.update(visible=False), "❌ Transcription failed. Check logs for details.", None
-                return
-
-            prosody_results = slice_audio_for_prosody(audio_file, segments, clips_dir)
-
-            # --- Silent Mapping Pass ---
-            # If we already have speaker profiles from a previous scan, map them to the new script
-            if hasattr(self, "last_detected_profiles") and self.last_detected_profiles:
-                yield gr.update(visible=False), "🎭 Mapping detected actors to script...", None
-                from tts_translator import AITranslator
-                config = self.get_ai_config("gemini", scope="translation")
-                api_key = self._load_api_key()
-                if api_key:
-                    analyzer = AITranslator(api_key=api_key, rate_config=config, db=self.db)
-                    script_for_mapping = [{"line_index": i, "text": s["text"]} for i, s in enumerate(segments)]
-                    mapping_result, _ = await analyzer.analyze_speakers(audio_file, script_lines=script_for_mapping)
-                    if mapping_result and isinstance(mapping_result, dict) and "mapping" in mapping_result:
-                        mapping = mapping_result["mapping"]
-                        profile_lookup = {p['name']: p['persona'] for p in mapping_result.get("profiles", self.last_detected_profiles)}
-                        for line_id, spk_name in mapping.items():
-                            try:
-                                idx = int(line_id.replace("L", "")) - 1
-                                self.temp_persona_mapping[idx] = profile_lookup.get(spk_name, "")
-                            except: continue
-
-            project_name = f"Transcribe_{base}_{ts}"
-            pid = self.db.create_project(project_name, source_file=audio_file)
-            
-            lines_to_save = []
-            for i, res in enumerate(prosody_results):
-                lines_to_save.append({
-                    "text": res["text"],
-                    "voice": ONLINE_VOICES[0],
-                    "pitch": 0,
-                    "volume": 1.0,
-                    "start_sec": res["start_sec"],
-                    "duration_sec": res["duration_sec"],
-                    "ref_audio": res["ref_audio"],
-                    "persona": self.temp_persona_mapping.get(i, "")
-                })
-            
-            self.db.save_project_state(pid, lines_to_save)
-            self.current_project_id = pid
-            
-            rows = []
-            for i, res in enumerate(prosody_results):
-                rows.append([i+1, f"{res['start_sec']:.2f}s", f"{res['duration_sec']:.2f}s", res["text"]])
-            txc_df = pd.DataFrame(rows, columns=["Line", "Start", "Dur", "Transcription"])
-
-            info = f"✅ {len(segments)} lines transcribed → Project '{project_name}' saved to DB."
-            yield gr.update(visible=True), info, txc_df
-
-        async def synthesize_one_shot(self, text, voice, fmt, engine_mode, persona_preset="", persona_custom=""):
-            yield None, "🎙️ Generating audio...", self.get_history_data()
-            final_sr = 16000; voice_type = self.get_voice_type(voice)
-            p_config = self.get_ai_config(scope="prosody")
-            segments = segment_text(text); waves = []
-            rate = "+0%"
-            
-            custom_clean = persona_custom.strip() if isinstance(persona_custom, str) else ""
-            preset_clean = persona_preset if isinstance(persona_preset, str) else ""
-            persona = custom_clean if custom_clean else preset_clean
-            m_base = engine_mode.lower().split()[0].replace("🎬", "").replace("🤖", "")
-            if m_base not in ["cinematic", "ai-mode"]:
-                persona = "" # only apply to AI-Mode
-                
-            for t_seg, script in segments:
-                w, sr, s_text = await synthesize_segment(t_seg, script, mode=m_base, voice_type=voice_type, voice=voice, rate=rate, reference_audio=None, ai_config=p_config, persona=persona)
-                if w is not None: waves.append(w); final_sr = sr
-            if not waves: yield None, "Failed", self.get_history_data(); return
-            waveform = np.concatenate(waves)
-            path = os.path.join(self.output_dir, f"quick_{int(time.time())}.wav")
-            write_wav(path, waveform, final_sr)
-            if fmt == "MP3":
-                mp3 = path.replace(".wav", ".mp3")
-                if convert_to_mp3(path, mp3): path = mp3
-            dur = round(len(waveform) / final_sr, 2)
-            self.last_quick_file = path
-            self.last_quick_text = text
-            self.history.add(text[:50], {"duration": dur, "output": path, "info": "Ready"}, source="Quick")
-            yield path, "Generated", self.get_history_data()
-
-        def get_project_characters(self, project_name):
-            if not project_name:
-                return gr.update(choices=[])
-            try:
-                pid = None
-                projects = self.db.list_projects()
-                for p_id, name, _ in projects:
-                    if name == project_name:
-                        pid = p_id
-                        break
-                if pid is None:
-                    return gr.update(choices=[])
-                chars = self.db.get_character_registry(pid)
-                choices = [c["character_name"] for c in chars]
-                return gr.update(choices=choices, value=choices[0] if choices else None)
-            except Exception as e:
-                print(f"Error loading project characters: {e}")
-                return gr.update(choices=[])
-
-        def load_character_details_for_test(self, project_name, char_name):
-            if not project_name or not char_name:
-                return "", "Female", CINEMATIC_VOICES[0], "Elderly Grandfather", gr.update(visible=False, value=""), ""
-            try:
-                pid = None
-                projects = self.db.list_projects()
-                for p_id, name, _ in projects:
-                    if name == project_name:
-                        pid = p_id
-                        break
-                if pid is None:
-                    return "", "Female", CINEMATIC_VOICES[0], "Elderly Grandfather", gr.update(visible=False, value=""), ""
-                
-                chars = self.db.get_character_registry(pid)
-                for c in chars:
-                    if c["character_name"] == char_name:
-                        name = c["character_name"]
-                        gender = c["gender"]
-                        voice = c["voice_name"]
-                        voice_match = voice
-                        for v in CINEMATIC_VOICES + HYBRID_VOICES:
-                            if v.startswith(voice) or voice.startswith(v.split()[0]):
-                                voice_match = v
-                                break
-                                
-                        persona = c["persona"]
-                        preset = persona if persona in PERSONA_PRESETS else "Custom Prompt"
-                        custom_val = persona if preset == "Custom Prompt" else ""
-                        ref_aud = c.get("reference_audio", "")
-                        custom_vis = gr.update(visible=(preset == "Custom Prompt"), value=custom_val)
-                        return name, gender, voice_match, preset, custom_vis, ref_aud
-            except Exception as e:
-                print(f"Error loading character details: {e}")
-            return "", "Female", CINEMATIC_VOICES[0], "Elderly Grandfather", gr.update(visible=False, value=""), ""
-
-        async def synthesize_voice_persona_audition(
-            self, text, char_name, gender, voice, persona_preset, persona_custom,
-            ref_audio, speed, pitch, strategy
-        ):
-            yield None, "🎙️ Initializing Voice & Persona Audition...", self.get_history_data()
-            try:
-                voice_type = self.get_voice_type(voice)
-                custom_clean = persona_custom.strip() if isinstance(persona_custom, str) else ""
-                preset_clean = persona_preset if isinstance(persona_preset, str) else ""
-                persona = custom_clean if custom_clean else preset_clean
-                mode_base = strategy.lower().split()[0].replace("🎬", "").replace("🤖", "")
-                if mode_base not in ["cinematic", "ai-mode"]:
-                    persona = ""
-                
-                yield None, "🧬 Generating audio segments with specified persona...", self.get_history_data()
-                
-                p_config = self.get_ai_config(scope="prosody")
-                segments = segment_text(text)
-                waves = []
-                final_sr = 16000
-                rate = "+0%"
-                
-                for t_seg, script in segments:
-                    w, sr, s_text = await synthesize_segment(
-                        t_seg, script, mode=mode_base, voice_type=voice_type, voice=voice,
-                        rate=rate, reference_audio=ref_audio if ref_audio else None,
-                        ai_config=p_config, persona=persona
-                    )
-                    if w is not None:
-                        waves.append(w)
-                        final_sr = sr
-                        
-                if not waves:
-                    yield None, "❌ Synthesis failed. Check API logs or connection.", self.get_history_data()
-                    return
-                    
-                waveform = np.concatenate(waves)
-                
-                modified = False
-                status_dsp = ""
-                
-                if pitch != 0:
-                    yield None, f"⚙️ Applying Vocal Pitch Shift ({pitch:+} semitones)...", self.get_history_data()
-                    waveform = shift_pitch(waveform, n_semitones=float(pitch))
-                    modified = True
-                    status_dsp += f"Pitch ({pitch:+}), "
-                    
-                if speed != 1.0:
-                    yield None, f"⚙️ Applying Vocal Speed Stretch ({speed}x)...", self.get_history_data()
-                    waveform = change_speed(waveform, speed=float(speed))
-                    modified = True
-                    status_dsp += f"Speed ({speed}x), "
-                    
-                path = os.path.join(self.output_dir, f"audition_{char_name.replace(' ', '_')}_{int(time.time())}.wav")
-                write_wav(path, waveform, final_sr)
-                
-                dur = round(len(waveform) / final_sr, 2)
-                self.history.add(text[:50], {"duration": dur, "output": path, "info": f"Audition: {char_name} ({strategy})"}, source="Audition")
-                
-                status_msg = f"✅ Audition Complete for '{char_name}'! Duration: {dur}s. "
-                if modified:
-                    status_msg += f"DSP Applied: {status_dsp.rstrip(', ')}."
-                else:
-                    status_msg += "Pure natural audio."
-                    
-                yield path, status_msg, self.get_history_data()
-                
-            except Exception as e:
-                import traceback
-                traceback.print_exc()
-                yield None, f"❌ Audition Execution Error: {str(e)}", self.get_history_data()
-
+    # TTSService has been modularized and extracted to gui/service.py
     service = TTSService()
     db_text, db_upd = service.list_db_projects()
 
@@ -3696,11 +81,13 @@ def create_ui():
                     label="လုပ်ဆောင်ဆဲ ပရောဂျက် လုပ်ငန်းခွင် (Active Project Workspace)", 
                     choices=db_upd.get("choices", []), 
                     value=db_upd.get("choices", [])[0] if db_upd.get("choices", []) else None,
-                    scale=4
+                    scale=4,
+                    allow_custom_value=True
                 )
                 global_refresh_btn = gr.Button("🔄 စနစ်ပြင်ဆင်မှု (DB Sync)", scale=1, variant="secondary")
                 global_del_btn = gr.Button("🗑️ လုပ်ငန်းခွင် ဖျက်သိမ်းရန် (Delete Workspace)", scale=1, variant="stop")
                 global_load_btn = gr.Button("🔌 လုပ်ငန်းခွင် ချိတ်ဆက်မည် (CONNECT WORKSPACE)", scale=2, variant="primary")
+                exit_btn = gr.Button("⏹ စနစ်ပိတ်သိမ်းရန် (Shutdown)", scale=1, variant="stop")
             
             with gr.Accordion("➕ ပရောဂျက်အသစ် ဖန်တီးရန် (Create New Project Workspace)", open=False):
                 with gr.Row():
@@ -3721,1070 +108,274 @@ def create_ui():
 
         main_tabs = gr.Tabs()
         with main_tabs:
-            with gr.Tab("🎤 Transcriber (အသံမှစာသားပြောင်းစနစ်)"):
-                with gr.Accordion("📂 Resume Project from Database", open=False, visible=False):
-                    with gr.Row():
-                        t_proj_list = gr.Dropdown(label="Select Project", choices=db_upd.get("choices", []), scale=3)
-                        t_refresh_btn = gr.Button("🔄", scale=0, min_width=50)
-                        t_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
-                        t_load_btn = gr.Button("🗄️ Load to Studio", variant="primary", scale=1)
-                gr.Markdown("### 🎤 Audio/Video → SRT Generator")
-
-                # --- COBALT WEB MEDIA INGESTION ACCORDION (TRANSCRIBER) ---
-                with gr.Accordion("🌐 အင်တာနက်မှ ဗီဒီယို/အသံ တိုက်ရိုက်ရယူရန် (Download from Web Link)", open=False):
-                    gr.Markdown("YouTube, TikTok, Facebook, Twitter, SoundCloud စသည့် လင့်ခ်များမှ ဗီဒီယို သို့မဟုတ် အသံဖိုင်များကို တိုက်ရိုက် ဒေါင်းလုဒ်လုပ်ကာ Ingest ပြုလုပ်နိုင်ပါသည်။")
-                    with gr.Row():
-                        cobalt_url_input = gr.Textbox(
-                            label="🌐 ဗီဒီယို / အသံ လင့်ခ် (Video / Audio Link)", 
-                            placeholder="https://www.youtube.com/watch?v=..."
-                        )
-                        cobalt_api_setting = gr.Textbox(
-                            label="Cobalt Service API Node", 
-                            value="https://api.dl.woof.monster", 
-                            placeholder="https://api.dl.woof.monster",
-                            info="Local Docker သို့မဟုတ် Public Cobalt server ကို သတ်မှတ်ပါ"
-                        )
-                    with gr.Row():
-                        cobalt_media_type = gr.Radio(
-                            choices=[("အသံသီးသန့် (WAV)", "audio"), ("ဗီဒီယို (MP4)", "video")], 
-                            value="audio", 
-                            label="ဒေါင်းလုဒ် ရယူမည့် အမျိုးအစား (Download Type)"
-                        )
-                        cobalt_download_btn = gr.Button("📥 လင့်ခ်မှ တိုက်ရိုက်ဒေါင်းလုဒ်လုပ်မည် (Ingest Web Media)", variant="secondary")
-                    cobalt_download_status = gr.Markdown("Ready to ingest.")
-
-                def ingest_via_cobalt(url, api_node, media_type, progress=gr.Progress()):
-                    try:
-                        import os
-                        from tts_cobalt import CobaltDownloader
-                        downloader = CobaltDownloader(api_url=api_node)
-                        
-                        # Determine paths
-                        cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tts_output", "cache")
-                        is_audio = (media_type == "audio")
-                        
-                        def update_gradio_progress(pct, text):
-                            progress(pct, desc=text)
-                            
-                        success, result_path = downloader.download_media(
-                            media_url=url,
-                            output_dir=cache_dir,
-                            is_audio_only=is_audio,
-                            audio_format="wav",
-                            progress_callback=update_gradio_progress
-                        )
-                        
-                        if success:
-                            return result_path, f"### ✅ Ingestion Complete!\nSaved locally to: `{os.path.basename(result_path)}`\nFile is loaded below. You can now select your language and click 'START TRANSCRIPTION'!"
-                        else:
-                            return None, f"### ❌ Ingestion Failed!\nError: {result_path}"
-                            
-                    except Exception as e:
-                        return None, f"### ❌ Client Execution Error!\nDetails: {str(e)}"
-
-                with gr.Row():
-                    txc_file = gr.File(label="Upload Media (MP4, MKV, WAV, MP3)", file_types=[".mp4", ".mkv", ".wav", ".mp3", ".m4a"])
-                    with gr.Column():
-                        txc_lang = gr.Dropdown(
-                            label="Source Language",
-                            choices=[("English (en)", "en"), ("Chinese (cn)", "cn"), ("French (fr)", "fr")],
-                            value="en"
-                        )
-                        txc_engine = gr.Radio(["vosk"], value="vosk", label="STT Engine (Whisper: coming soon)")
-                        with gr.Accordion("⚙️ Advanced Segmentation Settings", open=False):
-                            txc_gap_threshold = gr.Slider(
-                                minimum=0.3, maximum=3.0, value=0.8, step=0.1,
-                                label="Silence Gap Threshold (seconds)",
-                                info="Splits sentences when silence exceeds this duration."
-                            )
-                            txc_max_words = gr.Slider(
-                                minimum=5, maximum=50, value=15, step=1,
-                                label="Max Words per Segment",
-                                info="Forces a split when a segment reaches this length."
-                            )
-                        txc_btn = gr.Button("🎤 START TRANSCRIPTION", variant="primary")
-                txc_status = gr.Markdown("Upload a file and click Start.")
-
-                cobalt_download_btn.click(
-                    fn=ingest_via_cobalt,
-                    inputs=[cobalt_url_input, cobalt_api_setting, cobalt_media_type],
-                    outputs=[txc_file, cobalt_download_status]
-                )
-                
-                txc_area = gr.Column(visible=True)
-                with txc_area:
-                    txc_table = gr.Dataframe(headers=["Line", "Start", "Dur", "Transcription"], interactive=True)
-                    txc_save_btn = gr.Button("💾 Save Edits to DB", variant="secondary")
-
-            with gr.Tab("🌍 Translator (ဘာသာပြန်စတူဒီယို)"):
-                gr.Markdown("### 🌍 English → Myanmar Neural Translation\nLoad a project to translate all lines at once using Gemini AI.")
-                with gr.Row(visible=False):
-                    trl_proj_list = gr.Dropdown(label="📂 Select Project to Translate", choices=db_upd.get("choices", []), scale=3)
-                    refresh_trl_btn = gr.Button("🔄", scale=0, min_width=50)
-                    trl_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
-                    load_trl_btn = gr.Button("📂 Load Project", variant="primary", scale=1)
-                
-                trl_area = gr.Column(visible=False)
-                with trl_area:
-                    with gr.Row():
-                        trl_gemini_key = gr.Textbox(label="Gemini API Key", placeholder="Enter key to override .env...", type="password", scale=3)
-                        enable_multimodal_context = gr.Checkbox(label="🌉 Enable Multimodal Tone Alignment", value=True, scale=2, info="Feeds original WAV voice clips to Gemini to align translating tone and emotions.")
-                        bulk_translate_btn = gr.Button("🌍 BULK TRANSLATE ALL", variant="primary", scale=2)
-                    with gr.Accordion("🤖 Translation AI Instructions", open=False):
-                        trl_prompt = gr.Textbox(
-                            label="System Prompt Instructions",
-                            lines=4,
-                            value=service.get_ai_config("gemini", scope="translation").get("system_prompt", ""),
-                            placeholder="Rules for the translator..."
-                        )
-                        with gr.Row():
-                            save_trl_prompt_btn = gr.Button("💾 Save Prompt", variant="secondary", size="sm")
-                            reset_trl_prompt_btn = gr.Button("🔄 Reset to Default", variant="stop", size="sm")
-                    trl_table = gr.Dataframe(headers=["Line", "Original Text", "Myanmar Translation"], interactive=True)
-                    save_trl_btn = gr.Button("💾 Save Translations to DB", variant="secondary")
-                
-                gr.Markdown("---")
-                with gr.Accordion("🌍 Quick Translator", open=False):
-                    gr.Markdown("### Ad-hoc Neural Translation\nTranslate single sentences or paragraphs quickly.")
-                    with gr.Row():
-                        quick_in = gr.Textbox(label="Source Text (English)", lines=3)
-                        quick_out = gr.Textbox(label="Translated Text (Myanmar)", lines=3, interactive=True)
-                    quick_trl_btn = gr.Button("🌍 Translate", variant="primary")
-
-            with gr.Tab("🚀 AI-Auto (AI အလိုအလျောက်စနစ်)"):
-                gr.Markdown("### 🚀 AI-First Multimodal Dubbing Studio\nZero-Typing character casting and automated speech synthesis powered by Gemini Live SDK.")
-                with gr.Row(visible=False):
-                    aia_proj_list = gr.Dropdown(label="📂 Select AI-Auto Project", choices=db_upd.get("choices", []), scale=3)
-                    refresh_aia_btn = gr.Button("🔄", scale=0, min_width=50)
-                    aia_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
-                    load_aia_btn = gr.Button("📂 Load to AI-Auto Studio", variant="primary", scale=2)
-                
-                aia_studio_area = gr.Column(visible=False)
-                with aia_studio_area:
-                    gr.Markdown("### Step 1 — Zero-Typing Character Casting Registry")
-                    with gr.Row():
-                        with gr.Column(scale=3):
-                            character_registry_table = gr.Dataframe(
-                                headers=["Name", "Gender", "Voice", "Persona", "Line Count"],
-                                interactive=False,
-                                label="Casted Actor Registry (Double-click cells is disabled to prevent typographical errors)"
-                            )
-                        with gr.Column(scale=2):
-                            gr.Markdown("#### 🔍 Selected Actor Details")
-                            cast_actor_name = gr.Textbox(label="Character Name (Read-Only)", interactive=False)
-                            cast_actor_gender = gr.Dropdown(label="Gender", choices=["Male", "Female"], value="Female", interactive=True)
-                            cast_voice_dropdown = gr.Dropdown(label="Cinematic Voice Assigned", choices=CINEMATIC_VOICES, value=CINEMATIC_VOICES[0], interactive=True)
-                            cast_persona_preset = gr.Dropdown(
-                                label="Voice Persona Preset",
-                                choices=PERSONA_PRESETS,
-                                value=PERSONA_PRESETS[0],
-                                interactive=True
-                            )
-                            cast_persona_custom = gr.Textbox(label="Custom Voice Persona Prompt", lines=3, visible=False, placeholder="Enter custom prompt...")
-                            
-                            selected_line_idx = gr.Number(value=-1, visible=False)
-                            with gr.Row():
-                                selected_line_txt = gr.Textbox(label="Selected SRT Line", value="None Selected", interactive=False, scale=3)
-                                assign_actor_line_btn = gr.Button("🎯 Assign Actor to Line", variant="primary", scale=2)
-                                undo_cast_btn = gr.Button("↩️ Undo", variant="stop", scale=1)
-                                
-                            with gr.Accordion("🎙️ Cross-Engine Voice Cloning Profile", open=True):
-                                gr.Markdown("Sync your physical reference WAV to AI-Mode using offline DSP pitch or online Gemini Multimodal analysis.")
-                                with gr.Row():
-                                    char_ref_audio = gr.File(label="WAV Reference Audio (Leave blank to auto-slice from timeline)", file_types=["audio"], file_count="single", scale=3)
-                                    sync_ref_btn = gr.Button("✨ Sync Reference to AI-Mode", variant="primary", scale=2)
-
-                            apply_cast_btn = gr.Button("🎯 Apply Cast Settings to Character", variant="secondary")
-                            
-                            with gr.Accordion("➕ Add/Delete Custom Character", open=False):
-                                new_actor_name = gr.Textbox(label="New Actor Name")
-                                new_actor_gender = gr.Dropdown(label="Gender", choices=["Male", "Female"])
-                                new_actor_voice = gr.Dropdown(label="Voice", choices=CINEMATIC_VOICES, value=CINEMATIC_VOICES[0])
-                                new_actor_preset = gr.Dropdown(label="Preset", choices=PERSONA_PRESETS, value=PERSONA_PRESETS[0])
-                                new_actor_custom = gr.Textbox(label="Custom Prompt", lines=2, visible=False)
-                                with gr.Row():
-                                    add_actor_btn = gr.Button("➕ Add Character", variant="secondary")
-                                    delete_actor_btn = gr.Button("🗑️ Delete Character", variant="stop")
-                    
-                    gr.Markdown("### Step 2 — Automated Pipeline Synthesis")
-                    with gr.Row():
-                        cast_mode_toggle = gr.Radio(["Single Character", "Multi Character (AI Scan)"], value="Multi Character (AI Scan)", label="Casting Mode Strategy")
-                        aia_length_adjust = gr.Radio([
-                            "Adjust Speed to Fit Original Duration", 
-                            "Keep Natural AI Voice Speed (Disable Length Adjustment)",
-                            "Pure Natural AI Voice (No Local Crop/Pad/Stretch)"
-                        ], value="Adjust Speed to Fit Original Duration", label="Length Alignment Strategy")
-                    with gr.Row():
-                        ai_thinking_level = gr.Dropdown(
-                            label="Dynamic AI Thinking Level",
-                            choices=["minimal", "low", "medium", "high"],
-                            value="medium",
-                            interactive=True,
-                            info="Determines reasoning depth at the API level (Medium is recommended for speech, High for creative writing/Prompter)."
-                        )
-                    with gr.Row():
-                        ai_actor_scan_btn = gr.Button("🎭 Scan Subtitles & Auto-Map Actors", variant="secondary")
-                        run_ai_first_btn = gr.Button("🚀 RUN AI-FIRST MULTIMODAL RENDER BATCH", variant="primary")
-                    with gr.Accordion("🎭 AI Vocal Emotion Prompt Tuning", open=False):
-                        prosody_prompt = gr.Textbox(
-                            label="Prosody System Prompt Instructions",
-                            lines=4,
-                            value=service.get_ai_config("gemini", scope="prosody").get("system_prompt", ""),
-                            placeholder="Rules for vocal style transfer..."
-                        )
-                        with gr.Row():
-                            save_prosody_prompt_btn = gr.Button("💾 Save Prompt", variant="secondary", size="sm")
-                            reset_prosody_prompt_btn = gr.Button("🔄 Reset to Default", variant="stop", size="sm")
-                    
-                    # Hidden groups to preserve backward-compatibility with handlers
-                    with gr.Group(visible=False):
-                        single_char_group = gr.Group(visible=True)
-                        with single_char_group:
-                            single_voice_sel = gr.Dropdown(label="Voice", choices=CINEMATIC_VOICES, value=CINEMATIC_VOICES[0])
-                            single_persona_edit = gr.Textbox(label="🧠 Voice Persona", lines=1)
-                            single_char_name = gr.Textbox(label="Character Name")
-                        multi_char_group = gr.Group(visible=True)
-                        
-                    gr.Markdown("### Step 3 — Multimodal Review & Translation Editorial Board")
-                    review_table = gr.Dataframe(
-                        headers=["Select", "Line", "Start", "Dur", "Voice", "Character", "Myanmar Text", "As-Spoken", "Ratio", "Status", "Audio Path"],
-                        datatype=["bool", "str", "number", "number", "str", "str", "str", "str", "number", "str", "str"],
-                        interactive=True,
-                        column_widths=[60, 65, 80, 80, 110, 110, 320, 260, 80, 95, 180],
-                        label="Review & Edit Board (Check boxes under 'Select' column to batch-cast multiple lines at once!)"
-                    )
-                    with gr.Row():
-                        re_render_btn = gr.Button("🔄 Re-synthesize Edited Lines Only", variant="secondary")
-                        conform_auto_btn = gr.Button("✍️ CONFORM SUBTITLES TO VOICE", variant="primary")
-
-            with gr.Tab("🎤 Standard Render (စံနှုန်းကိုက်အသံထုတ်စနစ်)"):
-                gr.Markdown("### 🎤 Standard Batch Audio Rendering\nBulk-synthesize dubbed audio using traditional High-Quality Online (Edge-TTS) or Robust Offline (Meta MMS) voice strategies.")
-                with gr.Row(visible=False):
-                    std_proj_list = gr.Dropdown(label="📂 Select Standard Project", choices=db_upd.get("choices", []), scale=3)
-                    refresh_std_btn = gr.Button("🔄", scale=0, min_width=50)
-                    std_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
-                    load_std_btn = gr.Button("📂 Load to Standard Studio", variant="primary", scale=2)
-                
-                std_studio_area = gr.Column(visible=False)
-                with std_studio_area:
-                    gr.Markdown("### Step 1 — Traditional Synthesis Strategy")
-                    with gr.Row():
-                        mode_std = gr.Radio(["Online (Edge-TTS) 🌐", "Offline (Meta MMS) 📴", "Espeak-NG 🔊"], value="Online (Edge-TTS) 🌐", label="Synthesis Engine Strategy")
-                        engine_std = gr.Radio(["Standard", "Optimized"], value="Standard", label="Local Model Optimization")
-                    std_mode_info = gr.Markdown("🌐 Online Strategy: High-quality Microsoft Edge-TTS voice generation.")
-                    
-                    gr.Markdown("### Step 2 — Advanced Parameters")
-                    with gr.Row():
-                        std_strip_spk_check = gr.Checkbox(label="✂️ Strip Speaker Names from subtitles", value=True)
-                        std_safe_mode_check = gr.Checkbox(label="🛡️ Safe Text filtering", value=True)
-                        std_librosa_check = gr.Checkbox(label="🎹 HQ Stretching (Librosa)", value=True)
-                        std_no_scale_check = gr.Checkbox(label="🔕 Raw Unscaled Duration", value=False)
-                    
-                    gr.Markdown("### Step 3 — Subtitle Scripts Review")
-                    std_review_table = gr.Dataframe(
-                        headers=["Line", "Text", "Voice", "Pitch", "Vol", "Start", "Dur"],
-                        interactive=False,
-                        label="Subtitle Render List"
-                    )
-                    run_std_batch_btn = gr.Button("🚀 BULK RENDER STANDARD SPEECH", variant="primary")
-
-            with gr.Tab("🎬 Dubbing Studio (နောက်ခံစကားပြောစတူဒီယို)"):
-                gr.Markdown("### 🎬 Subtitle Assembly, Tuning & Mastering Studio\nAdjust vocal pitch and speed locally and master the final dubbed timeline package.")
-                with gr.Row(visible=False):
-                    db_proj_list = gr.Dropdown(label="📂 Select Project", choices=db_upd.get("choices", []), scale=4)
-                    refresh_proj_btn = gr.Button("🔄", scale=0, min_width=50)
-                    db_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
-                    load_db_btn = gr.Button("🗄️ Load Project", variant="primary", scale=2)
-                
-                with gr.Accordion("📥 Manual Import (Legacy)", open=False):
-                    with gr.Row():
-                        srt_file = gr.File(label="Upload SRT", file_types=[".srt"], height=100)
-                        proj_file_q = gr.File(label="Load JSON", file_types=[".json"], height=100)
-                    
-                    with gr.Accordion("🚀 Bulk Prosody Linker", open=False, visible=False) as bulk_prosody_area:
-                        gr.Markdown("### 📂 Folder-to-Line Auto-Linker\nUpload multiple audio files (e.g. `1.wav`, `L2.mp3`). The system will match them to SRT lines automatically.")
-                        with gr.Row():
-                            bulk_prosody_input = gr.File(label="Select Reference Clips", file_count="multiple", file_types=["audio"])
-                            bulk_prosody_btn = gr.Button("🔗 Auto-Link to Lines", variant="primary")
-                        bulk_prosody_status = gr.Markdown("Ready.")
-                
-                studio_area = gr.Column(visible=False)
-                with studio_area:
-                    gr.Markdown("### Step 1 — Local Vocal Multipliers (Offline DSP)")
-                    with gr.Row():
-                        with gr.Column(scale=2):
-                            line_sel = gr.Dropdown(label="Select Line Number to Edit", choices=[], scale=2)
-                            voice_sel = gr.Dropdown(label="Voice Assigned", choices=HYBRID_VOICES, value=HYBRID_VOICES[0], scale=2, interactive=True, allow_custom_value=True)
-                            text_edit = gr.Textbox(label="Subtitles Text (Myanmar) - target modification", lines=2, placeholder="Script text...", scale=2)
-                            persona_edit = gr.Textbox(label="🧠 Voice Persona", lines=2, placeholder="Describe persona...", scale=1, interactive=True)
-                            as_spoken_preview = gr.Textbox(label="🎙️ As-Spoken Script (Read-Only)", lines=2, placeholder="Exact performance text...", scale=2, interactive=False)
-                            ref_audio_studio = gr.Audio(label="🌉 Prosody Bridge (Original Voice Ref)", type="filepath", visible=False, interactive=False)
-                            dubbed_audio_studio = gr.Audio(label="🔊 AI Generated Dubbed Voice Playback", type="filepath", interactive=False)
-                        with gr.Column(scale=3):
-                            gr.Markdown("#### 🎹 DSP Tuning Controls")
-                            vocal_pitch_slider = gr.Slider(minimum=-12, maximum=12, step=1, value=0, label="Vocal Pitch Shift (semitones)")
-                            vocal_speed_slider = gr.Slider(minimum=0.5, maximum=2.0, step=0.05, value=1.0, label="Local Time-Stretching (Speed multiplier)")
-                            
-                            # Placeholders for old sliders to preserve backward-compatibility with handlers
-                            with gr.Group(visible=False):
-                                start_sel = gr.Number(label="Start", value=0.0)
-                                dur_sel = gr.Number(label="Dur", value=1.0)
-                                pitch_sel = gr.Number(label="Pitch Legacy", value=0)
-                                vol_sel = gr.Number(label="Vol Legacy", value=1.0)
-                                minus_p_s = gr.Button("➖")
-                                plus_p_s = gr.Button("➕")
-                                minus_v_s = gr.Button("➖")
-                                plus_v_s = gr.Button("➕")
-                                mode_studio = gr.Radio(["Hybrid 🔀", "Online 🌐", "AI-Mode 🤖", "Offline 💾", "Espeak 🔊", "AI-First 🚀"], value="Hybrid 🔀", label="Synthesis Strategy")
-                                engine_studio = gr.Radio(["Standard", "Optimized"], value="Standard", label="Local Engine (Offline Only)")
-                                mode_info = gr.Markdown("🔀 Hybrid Strategy: Cloud first with Local fallback.")
-                                strip_spk_check = gr.Checkbox(label="✂️ Strip Names", value=True)
-                                safe_mode_check = gr.Checkbox(label="🛡️ Safe Text", value=True)
-                                librosa_studio = gr.Checkbox(label="🎹 HQ Stretching", value=True)
-                                no_scale_check = gr.Checkbox(label="🔕 Raw Length", value=False)
-                                preview_btn = gr.Button("👂 Preview")
-                                render_btn = gr.Button("🚀 RENDER")
-                                legacy_assignment_ui = gr.Column()
-                                ai_first_ui = gr.Column()
-
-                            with gr.Row():
-                                apply_btn = gr.Button("✅ Update Line Text", variant="secondary", scale=1)
-                                apply_multipliers_btn = gr.Button("🔊 Apply Vocal Multiplier & Preview", variant="primary", scale=2)
-                            with gr.Row():
-                                regenerate_btn = gr.Button("🔄 Regenerate Selected Voice Segment", variant="primary", scale=2)
-                            with gr.Row():
-                                reset_voice_btn = gr.Button("🔄 Reset Timeline Settings", scale=1)
-                                export_srt_btn = gr.Button("📄 Export Subtitles (SRT)", scale=1)
-                    
-                    gr.Markdown("### Step 2 — Unified Dubbing Timeline Board")
-                    srt_table = gr.Dataframe(
-                        headers=["Line", "Start", "Dur", "Speed", "Pitch", "Vol", "Text", "As-Spoken", "Voice", "Scene"],
-                        interactive=True,
-                        label="Timeline Editor (Double-click to modify timing, text, or scene mappings directly!)"
-                    )
-                    
-                    gr.Markdown("### Step 3 — Timeline Editorial Tools")
-                    with gr.Row():
-                        apply_all_btn = gr.Button("✨ Apply Settings to ALL")
-                        conform_studio_btn = gr.Button("✍️ Conform Subtitles to Voice", variant="primary")
-                        auto_alt_btn = gr.Button("🔀 Alternate Speakers", visible=False)
-                        auto_spk_btn = gr.Button("👤 Auto Speaker Detect", visible=False)
-                    with gr.Row():
-                        save_proj_btn = gr.Button("💾 Save Project State", scale=2)
-                        proj_out = gr.DownloadButton("📥 Download Timeline File", visible=False, scale=2)
-                    
-                    with gr.Accordion("🎬 Scene Grouper", open=False):
-                        gr.Markdown("Assign a specific Scene ID to a range of consecutive lines quickly.")
-                        with gr.Row():
-                            grouper_start = gr.Number(label="Start Line", value=1, precision=0, scale=1)
-                            grouper_end = gr.Number(label="End Line", value=5, precision=0, scale=1)
-                            grouper_scene_id = gr.Textbox(label="Scene ID", placeholder="e.g. Scene_1", scale=2)
-                            grouper_apply_btn = gr.Button("🎬 Group as Scene", variant="secondary", scale=1)
-                        grouper_status = gr.Markdown("Ready.")
-                        
-                    gr.Markdown("### Step 4 — Timeline Mastering")
-                    with gr.Accordion("Audio Settings & Backing Tracks", open=False):
-                        with gr.Row():
-                            format_studio = gr.Radio(["WAV", "MP3"], value="WAV", label="Export Audio Format")
-                            cinematic_blend = gr.Checkbox(label="Cinematic Blend Mode (Allow natural overlapping of lines, no strict cutting-off)", value=True)
-                        with gr.Row():
-                            bgm_studio = gr.File(label="Background Music (BGM)", height=100)
-                            bgm_vol = gr.Slider(0.0, 1.0, 0.1, label="BGM Volume")
-                    with gr.Row():
-                        compile_timeline_btn = gr.Button("🚀 COMPILE DUBBED MASTER MIXDOWN", variant="primary")
-                    studio_audio_out = gr.Audio(label="Dubbed Master Track Playback", type="filepath")
-
-            with gr.Tab("🎞️ Video Prompter (ဗီဒီယိုညွှန်ကြားချက်ထုတ်စနစ်)"):
-                gr.Markdown("### 1. Generate Scene Video Prompts & Recaps")
-                gr.Markdown("Groups your Dubbing Studio lines by `Scene ID` and automatically generates Video Generation prompts and narrative recaps based on the original audio emotions.")
-                with gr.Row():
-                    recap_lang_sel = gr.Dropdown(["Myanmar", "English", "Thai", "Chinese"], value="Myanmar", label="Recap Language")
-                    gen_scene_btn = gr.Button("🎬 Generate Prompts for Scenes", variant="primary")
-                    gen_recap_btn = gr.Button("🎙️ Generate Scene Recap", variant="secondary")
-                
-                with gr.Accordion("🎬 Scene Analysis System Prompts", open=False):
-                    prompter_prompt = gr.Textbox(
-                        label="Video Prompter System Prompt Instructions",
-                        lines=4,
-                        value=service.get_ai_config("gemini", scope="prompter").get("system_prompt", ""),
-                        placeholder="Rules for scene analysis and video prompt/recap generation..."
-                    )
-                    with gr.Row():
-                        save_prompter_prompt_btn = gr.Button("💾 Save Prompt", variant="secondary", size="sm")
-                        reset_prompter_prompt_btn = gr.Button("🔄 Reset to Default", variant="stop", size="sm")
-                
-                recap_audio_out = gr.Audio(label="🎙️ Recap Playback (Latest Scene)", type="filepath")
-                
-                prompter_table = gr.Dataframe(headers=["Scene", "AI Video Prompt", "AI Narrative Recap"], interactive=True)
-                prompter_status = gr.Markdown("Assign Scene IDs in the Dubbing Studio or in the board below then click Generate.")
-                
-                with gr.Row():
-                    export_prompts_txt = gr.Button("💾 Export to TXT / Copy to Clipboard")
-                    export_prompts_json = gr.Button("💾 Export to JSON")
-                
-                gr.Markdown("### 2. Unified Dubbing Timeline Board")
-                gr.Markdown("Double-click the 'Scene' column to assign Scene IDs to your lines directly, then click 'Save Timeline State' to persist changes.")
-                prompter_srt_table = gr.Dataframe(
-                    headers=["Scene", "Line", "Text", "Persona", "Start", "Dur", "Voice"],
-                    interactive=True,
-                    label="Unified Dubbing Timeline Board (Double-click to modify timing, text, or scene mappings directly!)"
-                )
-                with gr.Row():
-                    prompter_save_btn = gr.Button("💾 Save Timeline State", variant="primary")
-
-            with gr.Tab("🎞️ Video Processing (ဗီဒီယိုပေါင်းစပ်စတူဒီယို)"):
-                gr.Markdown("### 🎞️ Native Rust-Powered Video Compositing Studio")
-                gr.Markdown("Conforms and compiles final cinematic releases at bare-metal speeds by leveraging PyO3 asynchronous bindings.")
-                
-                # --- COBALT WEB MEDIA INGESTION ACCORDION (VIDEO COMPOSITING) ---
-                with gr.Accordion("🌐 အင်တာနက်မှ ဗီဒီယို တိုက်ရိုက်ရယူရန် (Download Video from Web Link)", open=False):
-                    gr.Markdown("YouTube, TikTok, Vimeo စသည့် လင့်ခ်များမှ ဗီဒီယိုဖိုင်များကို ဒေါင်းလုဒ်လုပ်ကာ အောက်ပါ Video Source ထဲသို့ တိုက်ရိုက် ထည့်သွင်းနိုင်ပါသည်။")
-                    with gr.Row():
-                        cobalt_vid_url_input = gr.Textbox(
-                            label="🌐 ဗီဒီယို လင့်ခ် (Video Link)", 
-                            placeholder="https://www.youtube.com/watch?v=..."
-                        )
-                        cobalt_vid_api_setting = gr.Textbox(
-                            label="Cobalt Service API Node", 
-                            value="https://api.dl.woof.monster", 
-                            placeholder="https://api.dl.woof.monster",
-                            info="Local Docker သို့မဟုတ် Public Cobalt server ကို သတ်မှတ်ပါ"
-                        )
-                    with gr.Row():
-                        cobalt_vid_download_btn = gr.Button("📥 ဗီဒီယို တိုက်ရိုက်ဒေါင်းလုဒ်လုပ်မည် (Ingest Video)", variant="secondary")
-                    cobalt_vid_download_status = gr.Markdown("Ready to ingest video.")
-
-                def ingest_video_via_cobalt(url, api_node, progress=gr.Progress()):
-                    try:
-                        import os
-                        from tts_cobalt import CobaltDownloader
-                        downloader = CobaltDownloader(api_url=api_node)
-                        
-                        # Determine paths
-                        cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tts_output", "cache")
-                        
-                        def update_gradio_progress(pct, text):
-                            progress(pct, desc=text)
-                            
-                        success, result_path = downloader.download_media(
-                            media_url=url,
-                            output_dir=cache_dir,
-                            is_audio_only=False,
-                            progress_callback=update_gradio_progress
-                        )
-                        
-                        if success:
-                            return result_path, f"### ✅ Video Ingestion Complete!\nSaved locally to: `{os.path.basename(result_path)}`\nFile is loaded below in the Original Video File Source uploader!"
-                        else:
-                            return None, f"### ❌ Ingestion Failed!\nError: {result_path}"
-                            
-                    except Exception as e:
-                        return None, f"### ❌ Client Execution Error!\nDetails: {str(e)}"
-
-                with gr.Row():
-                    with gr.Column(scale=1):
-                        vid_input = gr.Video(label="📹 Original Video File Source", sources=["upload"])
-                        aud_input = gr.Audio(label="🎙️ Dubbed Audio File Source (WAV)", type="filepath")
-                        sub_input = gr.File(label="📄 Myanmar Subtitles File (SRT)", file_types=[".srt"])
-
-                        cobalt_vid_download_btn.click(
-                            fn=ingest_video_via_cobalt,
-                            inputs=[cobalt_vid_url_input, cobalt_vid_api_setting],
-                            outputs=[vid_input, cobalt_vid_download_status]
-                        )
-                        
-                        with gr.Accordion("⚙️ Video Render Settings", open=True):
-                            burn_subs_chk = gr.Checkbox(label="🔥 Burn Subtitles onto Video (Hardsub)", value=True)
-                            video_preset = gr.Dropdown(
-                                label="⚡ Render Encoding Speed Preset",
-                                choices=["ultrafast", "superfast", "veryfast", "medium", "slow"],
-                                value="veryfast"
-                            )
-                            
-                        render_btn = gr.Button("🎬 Compile Final Dubbed Video", variant="primary")
-                        
-                    with gr.Column(scale=1):
-                        video_output = gr.Video(label="🏆 Final Compiled Cinematic Output", interactive=False)
-                        render_status = gr.Textbox(label="📊 Compilation Status Log", value="Ready", interactive=False)
-
-                def trigger_video_compile(vid, aud, srt, burn, preset):
-                    from tts_utils import trigger_rust_video_mux
-                    out_path, status = trigger_rust_video_mux(vid, aud, srt, burn, preset)
-                    return out_path, status
-
-                render_btn.click(
-                    fn=trigger_video_compile,
-                    inputs=[vid_input, aud_input, sub_input, burn_subs_chk, video_preset],
-                    outputs=[video_output, render_status]
-                )
-
-            with gr.Tab("📄 SRT Processing (စာတန်းထိုးချိန်ညှိစနစ်)"):
-                gr.Markdown("### 📄 Native Subtitle Timing & Notepad Calibration Studio")
-                
-                with gr.Tabs():
-                    with gr.Tab("⏱️ Subtitle Calibrator"):
-                        gr.Markdown("Calibrates timing offsets (time-shifts) and rescale speeds of SRT files at bare-metal speeds using compiled PyO3 memory buffers.")
-                        
-                        with gr.Row():
-                            with gr.Column(scale=1):
-                                srt_file_input = gr.File(label="📂 Upload SRT Subtitles File", file_types=[".srt"])
-                                
-                                with gr.Accordion("⚙️ Subtitle Timing Calibration Settings", open=True):
-                                    shift_sec_input = gr.Number(
-                                        label="⏱️ Timing Shift Offset (Seconds)",
-                                        value=0.0,
-                                        step=0.1,
-                                        info="Positive values delay subtitles (+1.5s); negative values pull them forward (-0.5s)."
-                                    )
-                                    speed_scale_input = gr.Number(
-                                        label="🏃 Timing Speed Rescale Factor",
-                                        value=1.0,
-                                        step=0.01,
-                                        info="1.0 = unchanged, 1.05 = stretch times by 5% (slower), 0.95 = compress times by 5% (faster)."
-                                    )
-                                    
-                                srt_process_btn = gr.Button("⚡ Calibrate & Offset Subtitles", variant="primary")
-                                
-                            with gr.Column(scale=1):
-                                srt_file_output = gr.File(label="🏆 Download Calibrated SRT File", interactive=False)
-                                srt_status_log = gr.Textbox(label="📊 Status Report Log", value="Ready", interactive=False)
-                                
-                        gr.Markdown("### 👀 Calibrated Subtitles Preview (First 15 Entries)")
-                        srt_preview_table = gr.Dataframe(
-                            headers=["Index", "Start (s)", "End (s)", "Duration (s)", "Subtitles Text"],
-                            interactive=False,
-                            label="Calibrated Subtitles Preview Board"
-                        )
-
-                        def trigger_srt_process(srt_file, shift_sec, speed_scale):
-                            import os
-                            from tts_utils import process_srt_with_rust
-                            
-                            if not srt_file:
-                                return None, "❌ Error: Please upload an SRT file first.", []
-                                
-                            out_srt, status = process_srt_with_rust(srt_file, shift_sec, speed_scale)
-                            
-                            preview_data = []
-                            if out_srt and os.path.exists(out_srt):
-                                try:
-                                    import my_rust_audio_engine
-                                    entries = my_rust_audio_engine.parse_srt_to_dict(out_srt)
-                                    for e in entries[:15]:
-                                        preview_data.append([
-                                            e['index'],
-                                            f"{e['start_sec']:.3f}s",
-                                            f"{e['end_sec']:.3f}s",
-                                            f"{e['duration_sec']:.3f}s",
-                                            e['text']
-                                        ])
-                                except Exception as err:
-                                    print(f"Error parsing preview in Rust: {err}")
-                                    
-                            return out_srt, status, preview_data
-
-                        srt_process_btn.click(
-                            fn=trigger_srt_process,
-                            inputs=[srt_file_input, shift_sec_input, speed_scale_input],
-                            outputs=[srt_file_output, srt_status_log, srt_preview_table]
-                        )
-                        
-                    with gr.Tab("📝 Subtitle Notepad Editor"):
-                        gr.Markdown("Directly edit, validate, and save raw subtitle SRT files in a fluid notepad-style interface with real-time parser diagnostics.")
-                        
-                        with gr.Row():
-                            with gr.Column(scale=2):
-                                srt_editor_textbox = gr.Textbox(
-                                    label="📝 Raw SRT Subtitle Content",
-                                    lines=20,
-                                    max_lines=30,
-                                    placeholder="Select an uploaded SRT file in the Calibrator, paste subtitle content here, or upload directly...",
-                                    interactive=True
-                                )
-                                with gr.Row():
-                                    srt_editor_load_btn = gr.Button("🔄 Sync / Load from Calibrator Upload", variant="secondary")
-                                    srt_editor_load_cal_btn = gr.Button("🔄 Sync / Load from Calibrator Output", variant="secondary")
-                                    srt_editor_save_btn = gr.Button("💾 Validate, Save & Download SRT", variant="primary")
-                                with gr.Row():
-                                    srt_editor_load_db_btn = gr.Button("🗄️ Load from Active DB Workspace", variant="secondary")
-                                    srt_editor_save_db_btn = gr.Button("💾 Sync & Save to Active DB Workspace", variant="primary")
-                                    
-                            with gr.Column(scale=1):
-                                srt_editor_upload = gr.File(label="📂 Upload SRT Directly to Notepad", file_types=[".srt"])
-                                srt_editor_download = gr.File(label="🏆 Download Edited SRT File", interactive=False)
-                                srt_editor_status_log = gr.Textbox(label="📊 Editor Status Log", value="Ready. No edits processed yet.", interactive=False)
-                                
-                        gr.Markdown("### 👀 Saved Subtitles Preview (First 15 Entries)")
-                        srt_editor_preview_table = gr.Dataframe(
-                            headers=["Index", "Start (s)", "End (s)", "Duration (s)", "Subtitles Text"],
-                            interactive=False,
-                            label="Editor Preview Board"
-                        )
-                        
-                        def auto_load_srt_to_editor(srt_file):
-                            if not srt_file:
-                                return ""
-                            try:
-                                with open(srt_file.name, "r", encoding="utf-8") as f:
-                                    return f.read()
-                            except Exception:
-                                return ""
-                                
-                        def load_direct_upload(srt_file):
-                            if not srt_file:
-                                return "", "⚠️ No file uploaded."
-                            try:
-                                with open(srt_file.name, "r", encoding="utf-8") as f:
-                                    content = f.read()
-                                return content, f"✅ Loaded direct SRT upload: {len(content)} characters."
-                            except Exception as e:
-                                return "", f"❌ Error reading uploaded file: {str(e)}"
-                                
-                        def manual_load_from_calibrator(srt_file):
-                            if not srt_file:
-                                return "", "⚠️ No input file found in the Calibrator tab."
-                            try:
-                                with open(srt_file.name, "r", encoding="utf-8") as f:
-                                    content = f.read()
-                                return content, f"✅ Synced from calibrator upload: {len(content)} characters."
-                            except Exception as e:
-                                return "", f"❌ Error loading calibrator input: {str(e)}"
-                                
-                        def manual_load_from_calibrator_out(srt_file_out):
-                            if not srt_file_out:
-                                return "", "⚠️ No output file found. Please run the calibration first."
-                            try:
-                                with open(srt_file_out.name, "r", encoding="utf-8") as f:
-                                    content = f.read()
-                                return content, f"✅ Synced from calibrated output: {len(content)} characters."
-                            except Exception as e:
-                                return "", f"❌ Error loading calibrated output: {str(e)}"
-                                
-                        def manual_load_from_db_project():
-                            if not service.current_project_id:
-                                return "", "⚠️ No active database project loaded. Please go to the Dubbing Studio or Transcriber tab and open/create a project first."
-                            try:
-                                proj = service.db.load_project(service.current_project_id)
-                                if not proj or not proj.get("lines"):
-                                    return "", "⚠️ The active database project has no subtitle lines yet."
-                                
-                                from tts_utils import seconds_to_timestamp
-                                lines_str = []
-                                for i, line in enumerate(proj["lines"]):
-                                    start = seconds_to_timestamp(line['start_sec'])
-                                    end = seconds_to_timestamp(line['start_sec'] + line['duration_sec'])
-                                    text = line['text']
-                                    lines_str.append(f"{i+1}\n{start} --> {end}\n{text}\n\n")
-                                    
-                                content = "".join(lines_str)
-                                return content, f"✅ Successfully loaded {len(proj['lines'])} lines from Active DB Project: '{proj['name']}'."
-                            except Exception as e:
-                                return "", f"❌ Error loading active project from DB: {str(e)}"
-                                
-                        def manual_save_to_db_project(content):
-                            if not service.current_project_id:
-                                return None, "❌ Error: No active database project loaded. Please open or create a project first.", []
-                            if not content or not content.strip():
-                                return None, "❌ Error: Notepad content is empty.", []
-                                
-                            import os
-                            import time
-                            from tts_utils import parse_srt
-                            
-                            os.makedirs("tts_output", exist_ok=True)
-                            out_srt = os.path.join("tts_output", f"edited_notepad_{int(time.time())}.srt")
-                            
-                            try:
-                                with open(out_srt, "w", encoding="utf-8") as f:
-                                    f.write(content.strip() + "\n")
-                                    
-                                parsed_lines = parse_srt(out_srt)
-                                if not parsed_lines:
-                                    return None, "❌ Validation Error: Could not parse any valid subtitle blocks.", []
-                                    
-                                # Non-destructive merge to preserve voice profiles & metadata by index
-                                existing_proj = service.db.load_project(service.current_project_id)
-                                existing_lines = existing_proj.get("lines", []) if existing_proj else []
-                                
-                                merged_lines = []
-                                for i, parsed in enumerate(parsed_lines):
-                                    if i < len(existing_lines):
-                                        line = existing_lines[i].copy()
-                                        line['start_sec'] = parsed['start_sec']
-                                        line['duration_sec'] = parsed['duration_sec']
-                                        line['text'] = parsed['text']
-                                        if line.get('source_text') == existing_lines[i].get('text'):
-                                            line['source_text'] = parsed['text']
-                                    else:
-                                        line = {
-                                            'start_sec': parsed['start_sec'],
-                                            'duration_sec': parsed['duration_sec'],
-                                            'text': parsed['text'],
-                                            'voice': CINEMATIC_VOICES[0],
-                                            'pitch': 0,
-                                            'volume': 1.0,
-                                            'ref_audio': "",
-                                            'source_text': parsed['text'],
-                                            'scene_id': "",
-                                            'persona': "",
-                                            'speed': 1.0,
-                                            'as_spoken_text': ""
-                                        }
-                                    merged_lines.append(line)
-                                    
-                                service.db.save_project_state(service.current_project_id, merged_lines)
-                                service.current_srt_entries = merged_lines
-                                
-                                preview_data = []
-                                for i, e in enumerate(merged_lines[:15]):
-                                    start_val = e.get('start_sec')
-                                    dur_val = e.get('duration_sec')
-                                    start_str = f"{start_val:.3f}s" if start_val is not None else "N/A"
-                                    end_str = f"{(start_val + dur_val):.3f}s" if start_val is not None and dur_val is not None else "N/A"
-                                    dur_str = f"{dur_val:.3f}s" if dur_val is not None else "N/A"
-                                    preview_data.append([i + 1, start_str, end_str, dur_str, e['text']])
-                                    
-                                return out_srt, f"✅ Successfully synced & saved {len(merged_lines)} lines to Active DB Project: '{existing_proj['name']}'. All voice mappings preserved!", preview_data
-                            except Exception as e:
-                                return None, f"❌ System Error syncing to active database project: {str(e)}", []
-                                
-                        def validate_and_save_editor(content):
-                            import os
-                            import time
-                            from tts_utils import parse_srt
-                            
-                            if not content or not content.strip():
-                                return None, "❌ Error: Notepad content is empty. Write or paste SRT subtitles first.", []
-                                
-                            os.makedirs("tts_output", exist_ok=True)
-                            out_srt = os.path.join("tts_output", f"edited_notepad_{int(time.time())}.srt")
-                            
-                            try:
-                                with open(out_srt, "w", encoding="utf-8") as f:
-                                    f.write(content.strip() + "\n")
-                                    
-                                entries = parse_srt(out_srt)
-                                if not entries:
-                                    return None, "❌ Validation Error: Could not parse any valid subtitle blocks. Please ensure valid standard SRT formatting (Index, Timestamps '-->', Subtitle Text, followed by blank line).", []
-                                    
-                                preview_data = []
-                                for i, e in enumerate(entries[:15]):
-                                    start_val = e.get('start_sec')
-                                    dur_val = e.get('duration_sec')
-                                    
-                                    start_str = f"{start_val:.3f}s" if start_val is not None else "N/A"
-                                    end_str = f"{(start_val + dur_val):.3f}s" if start_val is not None and dur_val is not None else "N/A"
-                                    dur_str = f"{dur_val:.3f}s" if dur_val is not None else "N/A"
-                                    
-                                    preview_data.append([
-                                        i + 1,
-                                        start_str,
-                                        end_str,
-                                        dur_str,
-                                        e['text']
-                                    ])
-                                    
-                                return out_srt, f"✅ Successfully validated & saved! Parsed {len(entries)} subtitle blocks.", preview_data
-                                
-                            except Exception as e:
-                                return None, f"❌ Validation/System Error: {str(e)}", []
-                                
-                        srt_file_input.change(
-                            fn=auto_load_srt_to_editor,
-                            inputs=[srt_file_input],
-                            outputs=[srt_editor_textbox]
-                        )
-                        
-                        srt_editor_upload.change(
-                            fn=load_direct_upload,
-                            inputs=[srt_editor_upload],
-                            outputs=[srt_editor_textbox, srt_editor_status_log]
-                        )
-                        
-                        srt_editor_load_btn.click(
-                            fn=manual_load_from_calibrator,
-                            inputs=[srt_file_input],
-                            outputs=[srt_editor_textbox, srt_editor_status_log]
-                        )
-                        
-                        srt_editor_load_cal_btn.click(
-                            fn=manual_load_from_calibrator_out,
-                            inputs=[srt_file_output],
-                            outputs=[srt_editor_textbox, srt_editor_status_log]
-                        )
-                        
-                        srt_editor_save_btn.click(
-                            fn=validate_and_save_editor,
-                            inputs=[srt_editor_textbox],
-                            outputs=[srt_editor_download, srt_editor_status_log, srt_editor_preview_table]
-                        )
-                        
-                        srt_editor_load_db_btn.click(
-                            fn=manual_load_from_db_project,
-                            inputs=[],
-                            outputs=[srt_editor_textbox, srt_editor_status_log]
-                        )
-                        
-                        srt_editor_save_db_btn.click(
-                            fn=manual_save_to_db_project,
-                            inputs=[srt_editor_textbox],
-                            outputs=[srt_editor_download, srt_editor_status_log, srt_editor_preview_table]
-                        )
-
-            with gr.Tab("🔊 Audio Processing (အသံလှိုင်းညှိနှိုင်းစနစ်)"):
-                gr.Markdown("### 🔊 Native Rust-Powered Audio DSP & Vocal Equalizer Studio")
-                gr.Markdown("Applies dynamic gain adjustments, fades, highpass noise clean-ups, noise gates, silence stripping, and special vocal FX using highly optimized native Rust DSP math.")
-                
-                with gr.Row():
-                    with gr.Column(scale=1):
-                        audio_file_input = gr.Audio(label="📂 Upload WAV Audio File Source", type="filepath")
-                        
-                        with gr.Accordion("⚙️ Vocal Equalization & DSP Settings", open=True):
-                            audio_gain_input = gr.Slider(
-                                minimum=-20.0,
-                                maximum=20.0,
-                                value=0.0,
-                                step=0.5,
-                                label="🔊 Volume Gain Adjustment (dB)"
-                            )
-                            with gr.Row():
-                                fade_in_input = gr.Number(
-                                    label="🌅 Fade In Duration (Seconds)",
-                                    value=0.0,
-                                    step=0.1
-                                )
-                                fade_out_input = gr.Number(
-                                    label="🌇 Fade Out Duration (Seconds)",
-                                    value=0.0,
-                                    step=0.1
-                                )
-                            highpass_input = gr.Number(
-                                label="🧹 Vocal High-Pass Filter Cutoff (Hz)",
-                                value=0.0,
-                                step=10.0,
-                                info="Set between 80Hz - 120Hz to instantly clean up low-frequency background rumble."
-                            )
-                            gate_threshold_input = gr.Slider(
-                                minimum=0.0,
-                                maximum=0.1,
-                                value=0.0,
-                                step=0.001,
-                                label="🔇 Noise Gate Amplitude Threshold",
-                                info="Set above 0.0 to automatically strip low-volume background static hums."
-                            )
-                            strip_threshold_input = gr.Slider(
-                                minimum=0.0,
-                                maximum=0.1,
-                                value=0.0,
-                                step=0.001,
-                                label="✂️ Silence Stripper Amplitude Threshold",
-                                info="Set above 0.0 to automatically trim silent pauses from the start and end of WAVs."
-                            )
-                            reverse_input = gr.Checkbox(
-                                label="🔄 Reverse Audio Stream (Special Voice FX)",
-                                value=False
-                            )
-                            
-                        audio_process_btn = gr.Button("⚡ Run Rust DSP Processor", variant="primary")
-                        
-                    with gr.Column(scale=1):
-                        audio_file_output = gr.Audio(label="🏆 Processed DSP Audio Output", type="filepath", interactive=False)
-                        audio_status_log = gr.Textbox(label="📊 DSP Status Report Log", value="Ready", interactive=False)
- 
-                def trigger_audio_process(audio_file, gain, fade_in, fade_out, hp, gate, strip, rev):
-                    from tts_utils import process_audio_with_rust
-                    if not audio_file:
-                        return None, "❌ Error: Please upload an audio file first."
-                    out_audio, status = process_audio_with_rust(audio_file, gain, fade_in, fade_out, hp, rev, gate, strip)
-                    return out_audio, status
- 
-                audio_process_btn.click(
-                    fn=trigger_audio_process,
-                    inputs=[audio_file_input, audio_gain_input, fade_in_input, fade_out_input, highpass_input, gate_threshold_input, strip_threshold_input, reverse_input],
-                    outputs=[audio_file_output, audio_status_log]
-                )
-
-            with gr.Tab("🎙️ Quick TTS (အမြန်စာသားမှအသံပြောင်းစနစ်)"):
-                with gr.Accordion("📂 Resume Project from Database", open=False):
-                    with gr.Row():
-                        q_proj_list = gr.Dropdown(label="Select Project", choices=db_upd.get("choices", []), scale=3)
-                        q_refresh_btn = gr.Button("🔄", scale=0, min_width=50)
-                        q_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
-                        q_load_btn = gr.Button("🗄️ Load to Studio", variant="primary", scale=1)
-                input_text = gr.Textbox(label="Text", lines=5, placeholder="ရိုက်ပါ...")
-                with gr.Row():
-                    mode_q = gr.Radio(["Hybrid 🔀", "Online 🌐", "AI-Mode 🤖", "Offline 💾", "Espeak 🔊"], value="Hybrid 🔀", label="Synthesis Strategy")
-                    engine_q = gr.Radio(["Standard", "Optimized"], value="Standard", label="Local Engine (Offline Only)")
-                with gr.Row():
-                    voice_q = gr.Dropdown(ALL_VOICES, value=ALL_VOICES[0], label="Voice")
-                    format_q = gr.Radio(["WAV", "MP3"], value="WAV", label="Format")
-                with gr.Row(visible=False) as ai_persona_row_q:
-                    q_persona_preset = gr.Dropdown(label="Vocal Character Persona (Preset)", choices=PERSONA_PRESETS, value=PERSONA_PRESETS[0])
-                    q_persona_custom = gr.Textbox(label="Custom Persona Input", placeholder="Type a custom voice character description (e.g. A feeble old wizard...)")
-                quick_btn = gr.Button("🚀 GENERATE", variant="primary")
-                quick_audio_out = gr.Audio(label="Quick Playback", type="filepath")
-                
-                with gr.Accordion("💾 Save Quick TTS to Database Project", open=False):
-                    with gr.Row():
-                        quick_db_name = gr.Textbox(label="Project Name", placeholder="e.g. natural_voice_project")
-                        save_quick_to_db_btn = gr.Button("💾 Save as Project", variant="primary")
-                    save_quick_status = gr.Markdown("")
-                
-            with gr.Tab("🌐 Multi-Lingual Orchestrator (ဘာသာစုံအသံစနစ်)"):
-                gr.Markdown("### 🌐 Intelligent Multi-Lingual Text-To-Speech Orchestrator\nSegments and routes mixed-language text (Myanmar, English, Thai, Vietnamese, Korean, Chinese) to specialized regional neural engines offline or online.")
-                with gr.Row():
-                    with gr.Column(scale=1):
-                        multi_input_text = gr.Textbox(
-                            label="Multi-Lingual Text (ဘာသာစုံစာသား)",
-                            lines=6,
-                            placeholder="Enter mixed language text, e.g.:\nHello world. မင်္ဂလာပါရှင်။ สวัสดีครับ. 안녕하세요. 你好. Xin chào.",
-                            value="Hello world. မင်္ဂလာပါရှင်။ สวัสดีครับ. 안녕하세요. 你好. Xin chào."
-                        )
-                        with gr.Accordion("⚙️ Orchestrator Configuration", open=True):
-                            multi_mode = gr.Radio(
-                                choices=["Hybrid 🔀", "Online Neural 🌐", "Offline VITS 💾", "Espeak 🔊"],
-                                value="Hybrid 🔀",
-                                label="Synthesis Routing Strategy"
-                            )
-                            multi_output_path = gr.Textbox(
-                                label="Output WAV Filename",
-                                value="tts_output/multilingual_synthesis.wav"
-                            )
-                        orchestrate_btn = gr.Button("🚀 Compile Multi-Lingual Speech", variant="primary")
-                    with gr.Column(scale=1):
-                        multi_audio_out = gr.Audio(label="🏆 Orchestrated Speech Output", type="filepath", interactive=False)
-                        multi_status_log = gr.Textbox(label="📊 Orchestration Status Log", value="Ready", interactive=False)
-
-                async def trigger_orchestration(text, mode_str, out_path):
-                    import os
-                    from tts_orchestrator import run_orchestrator
-                    if not text.strip():
-                        return None, "❌ Error: Please enter some text."
-                    strategy_map = {
-                        "Hybrid 🔀": "hybrid",
-                        "Online Neural 🌐": "online",
-                        "Offline VITS 💾": "offline",
-                        "Espeak 🔊": "espeak"
-                    }
-                    backend_mode = strategy_map.get(mode_str, "hybrid")
-                    if os.path.dirname(out_path):
-                        os.makedirs(os.path.dirname(out_path), exist_ok=True)
-                    try:
-                        await run_orchestrator(text, out_path, mode=backend_mode)
-                        if os.path.exists(out_path):
-                            return out_path, f"✅ Success! Multi-lingual speech compiled and saved to {out_path}"
-                        else:
-                            return None, "❌ Error: Synthesis finished but no output file was created."
-                    except Exception as e:
-                        return None, f"❌ Error during orchestration: {str(e)}"
-
-                orchestrate_btn.click(
-                    fn=trigger_orchestration,
-                    inputs=[multi_input_text, multi_mode, multi_output_path],
-                    outputs=[multi_audio_out, multi_status_log]
-                )
-
-            with gr.Tab("🌉 Prosody Lab (စိတ်ခံစားမှုသံဝါဓာတ်ခွဲခန်း)"):
-                with gr.Accordion("📂 Resume Project from Database", open=False):
-                    with gr.Row():
-                        p_proj_list = gr.Dropdown(label="Select Project", choices=db_upd.get("choices", []), scale=3)
-                        p_refresh_btn = gr.Button("🔄", scale=0, min_width=50)
-                        p_del_btn = gr.Button("🗑️", scale=0, min_width=50, variant="stop")
-                        p_load_btn = gr.Button("🗄️ Load Project", variant="primary", scale=1)
-                
-                gr.Markdown("### 🧪 Emotional Style Transfer Laboratory")
-                with gr.Row():
-                    p_line_sel = gr.Dropdown(label="3. Select Line to Experiment", choices=[], scale=2)
-                    lab_voice = gr.Dropdown(ONLINE_VOICES, value=ONLINE_VOICES[0], label="Base Voice Persona", scale=2)
-                with gr.Row():
-                    lab_ref = gr.Audio(label="1. Reference Audio (Original English Voice)", type="filepath")
-                    with gr.Column():
-                        lab_source_text = gr.Textbox(label="🔍 Original Text (Reference)", interactive=False, lines=2)
-                        lab_lang_status = gr.Markdown("### Script Status: Loading...")
-                        lab_text = gr.Textbox(label="2. Input Text (Myanmar preferred for synthesis)", lines=3, placeholder="Enter Myanmar text here...")
-                with gr.Row():
-                    lab_style = gr.Dropdown(["Cinematic", "Whisper", "Excited", "Professional", "Reflective"], value="Cinematic", label="Gemini Emotional Intent")
-                    lab_btn = gr.Button("🔮 SYNTHESIZE EMOTION", variant="primary")
-                lab_out = gr.Audio(label="Generated Myanmar Voice (Cloned Style)", type="filepath")
-                gr.Markdown("> **Note:** This mode uses Gemini 3.1 Flash's native audio-to-audio understanding to bridge the emotional gap between the reference and the target language.")
-                
-                with gr.Accordion("🎭 AI Vocal Emotion Prompt Tuning", open=False):
-                    lab_prosody_prompt = gr.Textbox(
-                        label="Prosody System Prompt Instructions",
-                        lines=4,
-                        value=service.get_ai_config("gemini", scope="prosody").get("system_prompt", ""),
-                        placeholder="Rules for vocal style transfer..."
-                    )
-                    with gr.Row():
-                        save_lab_prosody_prompt_btn = gr.Button("💾 Save Prompt", variant="secondary", size="sm")
-                        reset_lab_prosody_prompt_btn = gr.Button("🔄 Reset to Default", variant="stop", size="sm")
-
-            with gr.Tab("🎭 Voice & Persona Test (အသံနှင့် စရိုက်လက္ခဏာ စမ်းသပ်ခန်း)"):
-                gr.Markdown("### 🎭 Voice Character & Persona Audition Sandbox")
-                gr.Markdown("သတ်မှတ်ထားသော အသံဇာတ်ကောင် (Voice Character) နှင့် စရိုက်လက္ခဏာ (Persona) တို့ကို စိတ်ကြိုက် စမ်းသပ်နားဆင်နိုင်သည့် နေရာဖြစ်သည်။ database မှ ဇာတ်ကောင်များကို တိုက်ရိုက်ခေါ်ယူ၍သော်လည်းကောင်း၊ စိတ်ကြိုက်အသံသစ်များ ဖန်တီး၍သော်လည်းကောင်း စမ်းသပ်နိုင်သည်။")
-                
-                with gr.Accordion("📂 Load Character Registry from Database Project", open=True):
-                    with gr.Row():
-                        vp_proj_list = gr.Dropdown(label="Select Project (ပရောဂျက် ရွေးချယ်ရန်)", choices=db_upd.get("choices", []), scale=3)
-                        vp_refresh_btn = gr.Button("🔄", scale=0, min_width=50)
-                        vp_char_list = gr.Dropdown(label="Select Voice Character (ဇာတ်ကောင် ရွေးချယ်ရန်)", choices=[], scale=3, interactive=True)
-                        vp_load_char_btn = gr.Button("🗄️ Load Character Details", variant="primary", scale=1)
-                
-                with gr.Row():
-                    with gr.Column(scale=1):
-                        gr.Markdown("#### ⚙️ Audition Settings (စမ်းသပ်မှု ဆက်တင်များ)")
-                        with gr.Group():
-                            vp_char_name = gr.Textbox(label="Character Name (ဇာတ်ကောင်အမည်)", value="Audition Tester", placeholder="e.g. Elderly Sage")
-                            vp_char_gender = gr.Dropdown(label="Gender (ကျား/မ)", choices=["Male", "Female", "Unknown"], value="Female")
-                            vp_voice = gr.Dropdown(label="Base Voice (အခြေခံအသံ)", choices=CINEMATIC_VOICES + HYBRID_VOICES, value=CINEMATIC_VOICES[0])
-                            vp_persona_preset = gr.Dropdown(label="Vocal Character Persona Preset", choices=PERSONA_PRESETS, value=PERSONA_PRESETS[0])
-                            vp_persona_custom = gr.Textbox(label="Custom Persona Instructions (စိတ်ကြိုက် စရိုက်လက္ခဏာ)", placeholder="Type a custom voice character description (e.g. A feeble old wizard speaking slowly)...", visible=False)
-                            vp_ref_audio = gr.Audio(label="Reference Audio Uploader (cloning style)", type="filepath")
-                            
-                        with gr.Accordion("🏃 DSP & Strategy Adjustments", open=True):
-                            vp_strategy = gr.Radio(["AI-Mode 🤖", "Online Neural 🌐", "Offline Auto 💾"], value="AI-Mode 🤖", label="Synthesis Strategy")
-                            with gr.Row():
-                                vp_speed = gr.Slider(minimum=0.5, maximum=2.0, value=1.0, step=0.1, label="Vocal Speed Stretch")
-                                vp_pitch = gr.Slider(minimum=-8, maximum=8, value=0, step=1, label="Vocal Pitch Shift")
-                                
-                    with gr.Column(scale=1):
-                        gr.Markdown("#### 📝 Audition Script & Output (အသံဖတ်ကြားခြင်းနှင့် ရလဒ်)")
-                        vp_text = gr.Textbox(
-                            label="Test Script Text (စမ်းသပ်ဖတ်ကြားမည့် စာသား - မြန်မာစာလုံး ဦးစားပေး)", 
-                            lines=6, 
-                            value="မင်္ဂလာပါ၊ ကျွန်ုပ်သည် သင့်အတွက် အထူးဒီဇိုင်းပြုလုပ်ထားသော အသံဇာတ်ကောင် ဖြစ်ပါတယ်။ အသံနှင့် စရိုက်လက္ခဏာ စမ်းသပ်မှု အဆင်ပြေပါစေ။"
-                        )
-                        
-                        vp_run_btn = gr.Button("🔊 Test Listen (စမ်းသပ်နားဆင်မည်)", variant="primary", scale=1)
-                        vp_audio_out = gr.Audio(label="🏆 Audition Playback (နားဆင်ရန်)", type="filepath", interactive=False)
-                        vp_status = gr.Textbox(label="📊 Audition Status Log", value="Ready", interactive=False)
-
-            with gr.Tab("⚙️ System (စနစ်ပိုင်းဆိုင်ရာဆက်တင်)"):
-                health_out = gr.Markdown(service.get_status())
-                with gr.Accordion("🗄️ Database Projects", open=False):
-                    db_projects_out = gr.Markdown(db_text)
-                
-                with gr.Accordion("🤖 AI Rate Limits", open=False):
-                    gr.Markdown("### Configuration (Dual-Engine Mode)")
-                    init_cfg = service.get_ai_config("gemini", scope="translation")
-                    ai_scope = gr.Radio(["translation", "prosody", "prompter"], value="translation", label="Target Engine Scope")
-                    with gr.Row():
-                        ai_vendor = gr.Dropdown(label="AI Vendor", choices=list(VENDOR_MODELS.keys()), value="gemini")
-                        ai_model = gr.Dropdown(label="AI Model Name", choices=VENDOR_MODELS["gemini"], value=init_cfg.get("model", "gemini-3.1-flash-lite"), allow_custom_value=True)
-                    with gr.Row():
-                        ai_rpm = gr.Number(label="RPM (Req Per Minute)", value=init_cfg.get("rpm", 15))
-                        ai_tpm = gr.Number(label="TPM (Tokens Per Minute)", value=init_cfg.get("tpm", 1000000))
-                        ai_rpd = gr.Number(label="RPD (Req Per Day)", value=init_cfg.get("rpd", 1500))
-                    save_ai_btn = gr.Button("💾 Save AI Configuration", variant="primary")
-                    ai_status = gr.Markdown(f"Current translation: gemini ({init_cfg.get('model')})")
-                    ai_usage_out = gr.Markdown(service.get_usage_tracker())
-
-                hist_table = gr.DataFrame(value=service.get_history_data())
-                with gr.Row():
-                    refresh_btn = gr.Button("🔄 Refresh All (History & DB)")
-                    clear_hist_btn = gr.Button("🗑️ Clear History", variant="stop")
-                    clean_db_btn = gr.Button("💥 Clean Database", variant="stop")
-                exit_btn = gr.Button("⏹ Shutdown", variant="stop")
+            from gui.tabs.transcriber import build_transcriber_tab
+            transcriber_comps = build_transcriber_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
+            t_del_btn = transcriber_comps['t_del_btn']
+            t_load_btn = transcriber_comps['t_load_btn']
+            t_proj_list = transcriber_comps['t_proj_list']
+            t_refresh_btn = transcriber_comps['t_refresh_btn']
+            txc_area = transcriber_comps['txc_area']
+            txc_btn = transcriber_comps['txc_btn']
+            txc_engine = transcriber_comps['txc_engine']
+            txc_file = transcriber_comps['txc_file']
+            txc_gap_threshold = transcriber_comps['txc_gap_threshold']
+            txc_lang = transcriber_comps['txc_lang']
+            txc_max_words = transcriber_comps['txc_max_words']
+            txc_save_btn = transcriber_comps['txc_save_btn']
+            txc_status = transcriber_comps['txc_status']
+            txc_table = transcriber_comps['txc_table']
+            txc_vosk_model = transcriber_comps['txc_vosk_model']
+            txc_whisper_model = transcriber_comps['txc_whisper_model']
+            txc_sherpa_model = transcriber_comps['txc_sherpa_model']
+            from gui.tabs.translator import build_translator_tab
+            translator_comps = build_translator_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
+            bulk_translate_btn = translator_comps['bulk_translate_btn']
+            enable_multimodal_context = translator_comps['enable_multimodal_context']
+            load_trl_btn = translator_comps['load_trl_btn']
+            quick_in = translator_comps['quick_in']
+            quick_out = translator_comps['quick_out']
+            quick_trl_btn = translator_comps['quick_trl_btn']
+            refresh_trl_btn = translator_comps['refresh_trl_btn']
+            reset_trl_prompt_btn = translator_comps['reset_trl_prompt_btn']
+            save_trl_btn = translator_comps['save_trl_btn']
+            save_trl_prompt_btn = translator_comps['save_trl_prompt_btn']
+            trl_area = translator_comps['trl_area']
+            trl_del_btn = translator_comps['trl_del_btn']
+            trl_gemini_key = translator_comps['trl_gemini_key']
+            trl_proj_list = translator_comps['trl_proj_list']
+            trl_prompt = translator_comps['trl_prompt']
+            trl_table = translator_comps['trl_table']
+            from gui.tabs.srt_processing import build_srt_processing_tab
+            srt_processing_comps = build_srt_processing_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
+            from gui.tabs.ai_auto import build_ai_auto_tab
+            ai_auto_comps = build_ai_auto_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
+            actor_radio = ai_auto_comps['actor_radio']
+            add_actor_btn = ai_auto_comps['add_actor_btn']
+            add_del_popup = ai_auto_comps['add_del_popup']
+            ai_actor_scan_btn = ai_auto_comps['ai_actor_scan_btn']
+            ai_proposal_popup = ai_auto_comps['ai_proposal_popup']
+            ai_proposal_table = ai_auto_comps['ai_proposal_table']
+            ai_thinking_level = ai_auto_comps['ai_thinking_level']
+            aia_audition_player = ai_auto_comps['aia_audition_player']
+            aia_audition_status = ai_auto_comps['aia_audition_status']
+            aia_del_btn = ai_auto_comps['aia_del_btn']
+            aia_length_adjust = ai_auto_comps['aia_length_adjust']
+            aia_proj_list = ai_auto_comps['aia_proj_list']
+            aia_quick_cast_btn = ai_auto_comps['aia_quick_cast_btn']
+            aia_studio_area = ai_auto_comps['aia_studio_area']
+            apply_cast_btn = ai_auto_comps['apply_cast_btn']
+            assign_actor_line_btn = ai_auto_comps['assign_actor_line_btn']
+            btn_aoede = ai_auto_comps['btn_aoede']
+            btn_charon = ai_auto_comps['btn_charon']
+            btn_fenrir = ai_auto_comps['btn_fenrir']
+            btn_kore = ai_auto_comps['btn_kore']
+            btn_puck = ai_auto_comps['btn_puck']
+            cast_actor_gender = ai_auto_comps['cast_actor_gender']
+            cast_actor_name = ai_auto_comps['cast_actor_name']
+            cast_mode_toggle = ai_auto_comps['cast_mode_toggle']
+            cast_persona_custom = ai_auto_comps['cast_persona_custom']
+            cast_persona_preset = ai_auto_comps['cast_persona_preset']
+            cast_voice_dropdown = ai_auto_comps['cast_voice_dropdown']
+            char_ref_audio = ai_auto_comps['char_ref_audio']
+            character_registry_table = ai_auto_comps['character_registry_table']
+            close_char_manager_btn = ai_auto_comps['close_char_manager_btn']
+            close_proposal_btn = ai_auto_comps['close_proposal_btn']
+            conform_auto_btn = ai_auto_comps['conform_auto_btn']
+            current_audition_voice = ai_auto_comps['current_audition_voice']
+            delete_actor_btn = ai_auto_comps['delete_actor_btn']
+            load_aia_btn = ai_auto_comps['load_aia_btn']
+            multi_char_group = ai_auto_comps['multi_char_group']
+            new_actor_custom = ai_auto_comps['new_actor_custom']
+            new_actor_gender = ai_auto_comps['new_actor_gender']
+            new_actor_name = ai_auto_comps['new_actor_name']
+            new_actor_preset = ai_auto_comps['new_actor_preset']
+            new_actor_voice = ai_auto_comps['new_actor_voice']
+            open_char_manager_btn = ai_auto_comps['open_char_manager_btn']
+            proposal_apply_voice_btn = ai_auto_comps['proposal_apply_voice_btn']
+            proposal_audition_player = ai_auto_comps['proposal_audition_player']
+            proposal_audition_status = ai_auto_comps['proposal_audition_status']
+            proposal_audition_voice = ai_auto_comps['proposal_audition_voice']
+            proposal_btn_aoede = ai_auto_comps['proposal_btn_aoede']
+            proposal_btn_charon = ai_auto_comps['proposal_btn_charon']
+            proposal_btn_fenrir = ai_auto_comps['proposal_btn_fenrir']
+            proposal_btn_kore = ai_auto_comps['proposal_btn_kore']
+            proposal_btn_puck = ai_auto_comps['proposal_btn_puck']
+            proposal_selected_row = ai_auto_comps['proposal_selected_row']
+            prosody_prompt = ai_auto_comps['prosody_prompt']
+            re_render_btn = ai_auto_comps['re_render_btn']
+            refresh_aia_btn = ai_auto_comps['refresh_aia_btn']
+            register_proposed_btn = ai_auto_comps['register_proposed_btn']
+            reset_prosody_prompt_btn = ai_auto_comps['reset_prosody_prompt_btn']
+            review_table = ai_auto_comps['review_table']
+            run_ai_first_btn = ai_auto_comps['run_ai_first_btn']
+            save_prosody_prompt_btn = ai_auto_comps['save_prosody_prompt_btn']
+            scan_pacing_btn = ai_auto_comps['scan_pacing_btn']
+            selected_line_idx = ai_auto_comps['selected_line_idx']
+            selected_line_txt = ai_auto_comps['selected_line_txt']
+            single_char_group = ai_auto_comps['single_char_group']
+            sync_ref_btn = ai_auto_comps['sync_ref_btn']
+            undo_cast_btn = ai_auto_comps['undo_cast_btn']
+            from gui.tabs.standard_render import build_standard_render_tab
+            standard_render_comps = build_standard_render_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
+            engine_std = standard_render_comps['engine_std']
+            load_std_btn = standard_render_comps['load_std_btn']
+            mode_std = standard_render_comps['mode_std']
+            refresh_std_btn = standard_render_comps['refresh_std_btn']
+            run_std_batch_btn = standard_render_comps['run_std_batch_btn']
+            std_del_btn = standard_render_comps['std_del_btn']
+            std_librosa_check = standard_render_comps['std_librosa_check']
+            std_no_scale_check = standard_render_comps['std_no_scale_check']
+            std_proj_list = standard_render_comps['std_proj_list']
+            std_review_table = standard_render_comps['std_review_table']
+            std_safe_mode_check = standard_render_comps['std_safe_mode_check']
+            std_strip_spk_check = standard_render_comps['std_strip_spk_check']
+            std_studio_area = standard_render_comps['std_studio_area']
+            from gui.tabs.dubbing_studio import build_dubbing_studio_tab
+            dubbing_studio_comps = build_dubbing_studio_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
+            ai_first_ui = dubbing_studio_comps['ai_first_ui']
+            apply_all_btn = dubbing_studio_comps['apply_all_btn']
+            apply_btn = dubbing_studio_comps['apply_btn']
+            apply_multipliers_btn = dubbing_studio_comps['apply_multipliers_btn']
+            as_spoken_preview = dubbing_studio_comps['as_spoken_preview']
+            auto_alt_btn = dubbing_studio_comps['auto_alt_btn']
+            auto_spk_btn = dubbing_studio_comps['auto_spk_btn']
+            bgm_studio = dubbing_studio_comps['bgm_studio']
+            bgm_vol = dubbing_studio_comps['bgm_vol']
+            bulk_prosody_area = dubbing_studio_comps['bulk_prosody_area']
+            bulk_prosody_btn = dubbing_studio_comps['bulk_prosody_btn']
+            bulk_prosody_input = dubbing_studio_comps['bulk_prosody_input']
+            bulk_prosody_status = dubbing_studio_comps['bulk_prosody_status']
+            cinematic_blend = dubbing_studio_comps['cinematic_blend']
+            compile_timeline_btn = dubbing_studio_comps['compile_timeline_btn']
+            conform_studio_btn = dubbing_studio_comps['conform_studio_btn']
+            db_del_btn = dubbing_studio_comps['db_del_btn']
+            db_proj_list = dubbing_studio_comps['db_proj_list']
+            dubbed_audio_studio = dubbing_studio_comps['dubbed_audio_studio']
+            dur_sel = dubbing_studio_comps['dur_sel']
+            engine_studio = dubbing_studio_comps['engine_studio']
+            export_srt_btn = dubbing_studio_comps['export_srt_btn']
+            format_studio = dubbing_studio_comps['format_studio']
+            grouper_apply_btn = dubbing_studio_comps['grouper_apply_btn']
+            grouper_end = dubbing_studio_comps['grouper_end']
+            grouper_scene_id = dubbing_studio_comps['grouper_scene_id']
+            grouper_start = dubbing_studio_comps['grouper_start']
+            grouper_status = dubbing_studio_comps['grouper_status']
+            legacy_assignment_ui = dubbing_studio_comps['legacy_assignment_ui']
+            librosa_studio = dubbing_studio_comps['librosa_studio']
+            line_sel = dubbing_studio_comps['line_sel']
+            load_db_btn = dubbing_studio_comps['load_db_btn']
+            minus_p_s = dubbing_studio_comps['minus_p_s']
+            minus_v_s = dubbing_studio_comps['minus_v_s']
+            mode_info = dubbing_studio_comps['mode_info']
+            mode_studio = dubbing_studio_comps['mode_studio']
+            no_scale_check = dubbing_studio_comps['no_scale_check']
+            persona_edit = dubbing_studio_comps['persona_edit']
+            pitch_sel = dubbing_studio_comps['pitch_sel']
+            plus_p_s = dubbing_studio_comps['plus_p_s']
+            plus_v_s = dubbing_studio_comps['plus_v_s']
+            preview_btn = dubbing_studio_comps['preview_btn']
+            proj_file_q = dubbing_studio_comps['proj_file_q']
+            proj_out = dubbing_studio_comps['proj_out']
+            ref_audio_studio = dubbing_studio_comps['ref_audio_studio']
+            refresh_proj_btn = dubbing_studio_comps['refresh_proj_btn']
+            regenerate_btn = dubbing_studio_comps['regenerate_btn']
+            render_btn = dubbing_studio_comps['render_btn']
+            reset_voice_btn = dubbing_studio_comps['reset_voice_btn']
+            safe_mode_check = dubbing_studio_comps['safe_mode_check']
+            save_proj_btn = dubbing_studio_comps['save_proj_btn']
+            srt_file = dubbing_studio_comps['srt_file']
+            srt_table = dubbing_studio_comps['srt_table']
+            start_sel = dubbing_studio_comps['start_sel']
+            strip_spk_check = dubbing_studio_comps['strip_spk_check']
+            studio_area = dubbing_studio_comps['studio_area']
+            studio_audio_out = dubbing_studio_comps['studio_audio_out']
+            text_edit = dubbing_studio_comps['text_edit']
+            vocal_pitch_slider = dubbing_studio_comps['vocal_pitch_slider']
+            vocal_speed_slider = dubbing_studio_comps['vocal_speed_slider']
+            voice_sel = dubbing_studio_comps['voice_sel']
+            vol_sel = dubbing_studio_comps['vol_sel']
+            from gui.tabs.video_prompter import build_video_prompter_tab
+            video_prompter_comps = build_video_prompter_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
+            export_package_btn = video_prompter_comps['export_package_btn']
+            export_package_file = video_prompter_comps['export_package_file']
+            export_prompts_json = video_prompter_comps['export_prompts_json']
+            export_prompts_txt = video_prompter_comps['export_prompts_txt']
+            gen_recap_btn = video_prompter_comps['gen_recap_btn']
+            gen_scene_btn = video_prompter_comps['gen_scene_btn']
+            prompter_prompt = video_prompter_comps['prompter_prompt']
+            prompter_save_btn = video_prompter_comps['prompter_save_btn']
+            prompter_srt_table = video_prompter_comps['prompter_srt_table']
+            prompter_status = video_prompter_comps['prompter_status']
+            prompter_table = video_prompter_comps['prompter_table']
+            recap_audio_out = video_prompter_comps['recap_audio_out']
+            recap_lang_sel = video_prompter_comps['recap_lang_sel']
+            reset_prompter_prompt_btn = video_prompter_comps['reset_prompter_prompt_btn']
+            save_prompter_prompt_btn = video_prompter_comps['save_prompter_prompt_btn']
+            from gui.tabs.video_processing import build_video_processing_tab
+            video_processing_comps = build_video_processing_tab(dict(service=service, db_text=db_text, db_upd=db_upd, VENDOR_MODELS=VENDOR_MODELS, ALL_VOICES=ALL_VOICES, ONLINE_VOICES=ONLINE_VOICES, OFFLINE_VOICES=OFFLINE_VOICES, CINEMATIC_VOICES=CINEMATIC_VOICES, HYBRID_VOICES=HYBRID_VOICES, PERSONA_PRESETS=PERSONA_PRESETS))
+            render_btn = video_processing_comps['render_btn']
+            from gui.tabs.audio_processing import build_audio_processing_tab
+            build_audio_processing_tab()
+            from gui.tabs.voice_persona import build_voice_persona_tab
+            vp_comps = build_voice_persona_tab(db_upd, CINEMATIC_VOICES, HYBRID_VOICES, PERSONA_PRESETS)
+            vp_proj_list, vp_refresh_btn, vp_char_list, vp_load_char_btn = vp_comps["vp_proj_list"], vp_comps["vp_refresh_btn"], vp_comps["vp_char_list"], vp_comps["vp_load_char_btn"]
+            vp_char_name, vp_char_gender, vp_voice, vp_persona_preset = vp_comps["vp_char_name"], vp_comps["vp_char_gender"], vp_comps["vp_voice"], vp_comps["vp_persona_preset"]
+            vp_persona_custom, vp_ref_audio, vp_strategy, vp_speed = vp_comps["vp_persona_custom"], vp_comps["vp_ref_audio"], vp_comps["vp_strategy"], vp_comps["vp_speed"]
+            vp_pitch, vp_text, vp_run_btn, vp_audio_out, vp_status = vp_comps["vp_pitch"], vp_comps["vp_text"], vp_comps["vp_run_btn"], vp_comps["vp_audio_out"], vp_comps["vp_status"]
+            from gui.tabs.quick_tts import build_quick_tts_tab
+            q_comps = build_quick_tts_tab(db_upd, ALL_VOICES, PERSONA_PRESETS)
+            q_proj_list = q_comps["q_proj_list"]
+            q_refresh_btn = q_comps["q_refresh_btn"]
+            q_del_btn = q_comps["q_del_btn"]
+            q_load_btn = q_comps["q_load_btn"]
+            input_text = q_comps["input_text"]
+            mode_q = q_comps["mode_q"]
+            engine_q = q_comps["engine_q"]
+            voice_q = q_comps["voice_q"]
+            format_q = q_comps["format_q"]
+            ai_persona_row_q = q_comps["ai_persona_row_q"]
+            q_persona_preset = q_comps["q_persona_preset"]
+            q_persona_custom = q_comps["q_persona_custom"]
+            quick_btn = q_comps["quick_btn"]
+            quick_audio_out = q_comps["quick_audio_out"]
+            quick_db_name = q_comps["quick_db_name"]
+            save_quick_to_db_btn = q_comps["save_quick_to_db_btn"]
+            save_quick_status = q_comps["save_quick_status"]
+            from gui.tabs.voice_cloning import build_voice_cloning_tab
+            vc_comps = build_voice_cloning_tab(db_upd, ALL_VOICES, PERSONA_PRESETS)
+            vc_generate_btn = vc_comps["vc_generate_btn"]
+            vc_ref_audio = vc_comps["vc_ref_audio"]
+            vc_target_lang = vc_comps["vc_target_lang"]
+            vc_voice_design = vc_comps["vc_voice_design"]
+            vc_input_text = vc_comps["vc_input_text"]
+            vc_output_audio = vc_comps["vc_output_audio"]
+            vc_status = vc_comps["vc_status"]
+            from gui.tabs.multi_lingual import build_multi_lingual_tab
+            build_multi_lingual_tab()
+            from gui.tabs.prosody_lab import build_prosody_lab_tab
+            p_comps = build_prosody_lab_tab(service, db_upd, ONLINE_VOICES)
+            p_proj_list, p_refresh_btn, p_del_btn, p_load_btn = p_comps["p_proj_list"], p_comps["p_refresh_btn"], p_comps["p_del_btn"], p_comps["p_load_btn"]
+            p_line_sel, lab_voice, lab_ref, lab_source_text = p_comps["p_line_sel"], p_comps["lab_voice"], p_comps["lab_ref"], p_comps["lab_source_text"]
+            lab_lang_status, lab_text, lab_style, lab_btn = p_comps["lab_lang_status"], p_comps["lab_text"], p_comps["lab_style"], p_comps["lab_btn"]
+            lab_out, lab_prosody_prompt = p_comps["lab_out"], p_comps["lab_prosody_prompt"]
+            save_lab_prosody_prompt_btn, reset_lab_prosody_prompt_btn = p_comps["save_lab_prosody_prompt_btn"], p_comps["reset_lab_prosody_prompt_btn"]
+            from gui.tabs.system import build_system_tab
+            sys_comps = build_system_tab(service, db_text, VENDOR_MODELS)
+            health_out = sys_comps["health_out"]
+            db_projects_out = sys_comps["db_projects_out"]
+            ai_scope = sys_comps["ai_scope"]
+            ai_vendor = sys_comps["ai_vendor"]
+            ai_model = sys_comps["ai_model"]
+            ai_rpm = sys_comps["ai_rpm"]
+            ai_tpm = sys_comps["ai_tpm"]
+            ai_rpd = sys_comps["ai_rpd"]
+            save_ai_btn = sys_comps["save_ai_btn"]
+            ai_status = sys_comps["ai_status"]
+            ai_usage_out = sys_comps["ai_usage_out"]
+            hist_table = sys_comps["hist_table"]
+            refresh_btn = sys_comps["refresh_btn"]
+            clear_hist_btn = sys_comps["clear_hist_btn"]
+            clean_db_btn = sys_comps["clean_db_btn"]
 
         info_out = gr.Textbox(label="Status", interactive=False)
 
@@ -4867,20 +458,21 @@ def create_ui():
                 df.at[i, "Voice"] = v
             return df, f"🔀 Alternated between {len(voices)} voices."
 
-        mode_studio.change(update_studio_mode_ui, [mode_studio], [voice_sel, mode_info, engine_studio, ref_audio_studio, bulk_prosody_area, legacy_assignment_ui, ai_first_ui])
-        mode_q.change(update_voice_choices, [mode_q], [voice_q, info_out, engine_q, ai_persona_row_q]) 
+        mode_studio.change(update_studio_mode_ui, [mode_studio], [voice_sel, mode_info, engine_studio, ref_audio_studio, bulk_prosody_area, legacy_assignment_ui, ai_first_ui], queue=False)
+        mode_q.change(update_voice_choices, [mode_q], [voice_q, info_out, engine_q, ai_persona_row_q], queue=False) 
         
         # Cast Mode Toggle
         def toggle_cast_mode(mode):
             is_single = (mode == "Single Character")
             return gr.update(visible=is_single), gr.update(visible=not is_single)
-        cast_mode_toggle.change(toggle_cast_mode, [cast_mode_toggle], [single_char_group, multi_char_group])
+        cast_mode_toggle.change(toggle_cast_mode, [cast_mode_toggle], [single_char_group, multi_char_group], queue=False)
         
 
         line_sel.change(
             service.on_line_selection, 
             [line_sel, srt_table], 
-            [voice_sel, pitch_sel, vocal_pitch_slider, start_sel, dur_sel, text_edit, vol_sel, vocal_speed_slider, ref_audio_studio, persona_edit, dubbed_audio_studio, as_spoken_preview]
+            [voice_sel, pitch_sel, vocal_pitch_slider, start_sel, dur_sel, text_edit, vol_sel, vocal_speed_slider, ref_audio_studio, persona_edit, dubbed_audio_studio, as_spoken_preview],
+            queue=False
         )
         apply_btn.click(service.apply_voice_assignment, [srt_table, line_sel, voice_sel, pitch_sel, start_sel, dur_sel, text_edit, vol_sel, vocal_speed_slider, ref_audio_studio, persona_edit], [srt_table, info_out])
         
@@ -4898,14 +490,14 @@ def create_ui():
         bulk_prosody_btn.click(service.bulk_link_prosody, [srt_table, bulk_prosody_input], [srt_table, bulk_prosody_status])
         
         # Steppers for Studio
-        minus_p_s.click(lambda x: x-1, [pitch_sel], [pitch_sel])
-        plus_p_s.click(lambda x: x+1, [pitch_sel], [pitch_sel])
-        minus_v_s.click(lambda x: round(x-0.1, 1), [vol_sel], [vol_sel])
-        plus_v_s.click(lambda x: round(x+0.1, 1), [vol_sel], [vol_sel])
+        minus_p_s.click(lambda x: x-1, [pitch_sel], [pitch_sel], queue=False)
+        plus_p_s.click(lambda x: x+1, [pitch_sel], [pitch_sel], queue=False)
+        minus_v_s.click(lambda x: round(x-0.1, 1), [vol_sel], [vol_sel], queue=False)
+        plus_v_s.click(lambda x: round(x+0.1, 1), [vol_sel], [vol_sel], queue=False)
         # Translation Integration
         
         export_srt_btn.click(service.export_srt, [srt_table], [proj_out, info_out])
-        export_srt_btn.click(lambda: gr.update(visible=True), None, proj_out)
+        export_srt_btn.click(lambda: gr.update(visible=True), None, proj_out, queue=False)
         
         srt_file.change(service.on_srt_upload, [srt_file], [studio_area, srt_table, line_sel, info_out])
         apply_all_btn.click(apply_all, [srt_table, voice_sel, pitch_sel, vol_sel, persona_edit], [srt_table, info_out])
@@ -4922,22 +514,41 @@ def create_ui():
             path, msg = service.save_project(df)
             return path, msg, df
 
-        def save_and_sync_prompter(df):
-            path, msg = service.save_project(df)
-            return path, msg, df
+        def save_and_sync_prompter(prompter_df):
+            """Fix C2: Save only scene_id/text/persona from prompter table back to dubbing branch.
+            Does NOT pass the prompter_df (wrong columns) to save_project()."""
+            if not service.current_project_id or prompter_df is None:
+                return gr.update(visible=False), "❌ No project loaded.", prompter_df
+            try:
+                db_data = service.db.load_project(service.current_project_id, 'dubbing')
+                if not db_data:
+                    return gr.update(visible=False), "❌ Project data not found.", prompter_df
+                db_lines = db_data.get("lines", [])
+                for i, row in prompter_df.iterrows():
+                    if i < len(db_lines):
+                        db_lines[i]["scene_id"] = str(row.get("Scene", ""))
+                        db_lines[i]["text"] = str(row.get("Text", db_lines[i].get("text", "")))
+                        db_lines[i]["persona"] = str(row.get("Persona", db_lines[i].get("persona", "")))
+                        service.scene_map[i] = str(row.get("Scene", ""))
+                service.db.save_project_state(service.current_project_id, db_lines, 'dubbing')
+                return gr.update(visible=False), f"✅ Scene assignments & text saved to dubbing branch ({len(db_lines)} lines). Voice/pitch/speed metadata preserved.", prompter_df
+            except Exception as e:
+                logger.error(f"save_and_sync_prompter failed: {e}")
+                return gr.update(visible=False), f"❌ Save failed: {e}", prompter_df
 
         save_proj_btn.click(save_and_sync_dubbing, srt_table, [proj_out, info_out, prompter_srt_table])
-        save_proj_btn.click(lambda: gr.update(visible=True), None, proj_out)
+        save_proj_btn.click(lambda: gr.update(visible=True), None, proj_out, queue=False)
 
         prompter_save_btn.click(save_and_sync_prompter, prompter_srt_table, [proj_out, info_out, srt_table])
-        prompter_save_btn.click(lambda: gr.update(visible=True), None, proj_out)
+        prompter_save_btn.click(lambda: gr.update(visible=True), None, proj_out, queue=False)
 
-        proj_file_q.change(service.load_project, [proj_file_q, srt_table], [srt_table, info_out])
-        refresh_proj_btn.click(lambda: service.list_db_projects()[1], None, [db_proj_list])
-        load_db_btn.click(service.load_from_db, [db_proj_list, srt_table], [srt_table, info_out, line_sel, studio_area, prompter_table, recap_audio_out])
-        srt_table.change(service.sync_table_to_state, [srt_table], [info_out])
+        proj_file_q.change(service.load_project, [proj_file_q, srt_table], [srt_table, info_out], queue=False)
+        refresh_proj_btn.click(lambda: service.list_db_projects()[1], None, [db_proj_list], queue=False)
+        # Fix C2: Removed duplicate legacy load_from_db binding. load_db_btn is now bound only at
+        # line ~5891 via load_from_db_timeline which correctly loads the 'dubbing' branch.
+        srt_table.change(service.sync_table_to_state, [srt_table], [info_out], queue=False)
         
-        mode_studio.change(service.update_studio_mode, [mode_studio], [engine_studio, persona_edit, ref_audio_studio, mode_info, voice_sel])
+        mode_studio.change(service.update_studio_mode, [mode_studio], [engine_studio, persona_edit, ref_audio_studio, mode_info, voice_sel], queue=False)
         
         preview_btn.click(service.synthesize_studio_preview, [srt_table, srt_file, bgm_studio, engine_studio, format_studio, bgm_vol, mode_studio, strip_spk_check, safe_mode_check, librosa_studio, no_scale_check, line_sel], [studio_audio_out, info_out, hist_table])
         render_btn.click(service.synthesize_studio, [srt_table, srt_file, bgm_studio, engine_studio, format_studio, bgm_vol, mode_studio, strip_spk_check, safe_mode_check, librosa_studio, no_scale_check], [studio_audio_out, info_out, hist_table])
@@ -4947,36 +558,76 @@ def create_ui():
             [quick_db_name, voice_q, format_q], 
             [save_quick_status, db_proj_list, q_proj_list, t_proj_list, trl_proj_list, std_proj_list, aia_proj_list, p_proj_list, vp_proj_list]
         )
+
+        def handle_voice_cloning(ref, lang, prompt, text):
+            if not ref:
+                return None, "❌ Error: Please upload a reference audio file first."
+            if not text:
+                return None, "❌ Error: Please enter text to synthesize."
+            
+            try:
+                from tts_omnivoice import OmniVoiceEngine, HAS_OMNIVOICE
+                if not HAS_OMNIVOICE:
+                    return None, "❌ Error: omnivoice package is not installed. Please run `pip install omnivoice`"
+                
+                engine = OmniVoiceEngine()
+                out_path = os.path.join(OUTPUT_DIR, f"omnivoice_{int(time.time())}.wav")
+                # Strip lang tag e.g. "Burmese (my)" -> "my"
+                lang_code = lang.split("(")[-1].replace(")", "").strip() if "(" in lang else "my"
+                
+                final_out = engine.synthesize(text=text, ref_audio_path=ref, voice_design_prompt=prompt, lang=lang_code, output_path=out_path)
+                return final_out, f"✅ [OmniVoice Engine] Generation successful! Saved to {final_out}"
+            except Exception as e:
+                logger.error(f"Voice cloning failed: {e}")
+                return None, f"❌ Engine Error: {str(e)}"
+
+        vc_generate_btn.click(handle_voice_cloning, [vc_ref_audio, vc_target_lang, vc_voice_design, vc_input_text], [vc_output_audio, vc_status])
+
         lab_btn.click(service.synthesize_lab, [lab_text, lab_ref, lab_voice, lab_style], [lab_out, info_out, hist_table])
-        txc_btn.click(service.run_transcription, [txc_file, txc_lang, txc_engine, txc_gap_threshold, txc_max_words], [txc_area, txc_status, txc_table])
+        # txc_btn.click is registered below to chain reactive UI project dropdown updates
         txc_save_btn.click(service.save_transcription_edits, [txc_table], [txc_status])
         
         gen_scene_btn.click(service.run_prompter_analysis, [prompter_srt_table, recap_lang_sel], [prompter_table, prompter_status, recap_audio_out])
         gen_recap_btn.click(service.run_prompter_analysis, [prompter_srt_table, recap_lang_sel], [prompter_table, prompter_status, recap_audio_out])
         export_prompts_txt.click(service.export_prompts_to_txt, [prompter_table], [prompter_status])
         export_prompts_json.click(service.export_prompts_to_json, [prompter_table], [prompter_status])
+        export_package_btn.click(
+            lambda: (gr.update(visible=False), "⏳ Compiling dubbed mixdown and generating production ZIP package... Please wait."),
+            None,
+            [export_package_file, prompter_status],
+            queue=False
+        ).then(
+            service.export_production_package,
+            [prompter_table],
+            [export_package_file, prompter_status]
+        )
+
         # Multi-page Loaders (Strict Responsibility)
         # Quick TTS & Prosody Lab: Load only for reference or single-line context
         # Multi-page Loaders (Strict Responsibility)
-        q_load_btn.click(service.load_for_quick_tts, [q_proj_list], [input_text, info_out])
-        t_load_btn.click(service.load_for_transcription, [t_proj_list], [txc_file, txc_status, txc_table, txc_area])
-        p_load_btn.click(service.load_for_prosody, [p_proj_list], [lab_ref, info_out, lab_text, lab_source_text, lab_voice, p_line_sel])
-        p_line_sel.change(service.on_prosody_line_change, [p_line_sel], [lab_ref, lab_text, lab_source_text, lab_voice, lab_lang_status])
-        lab_text.change(service.check_myanmar, [lab_text], [lab_lang_status])
+        q_load_btn.click(service.load_for_quick_tts, [q_proj_list], [input_text, info_out], queue=False)
+        t_load_btn.click(service.load_for_transcription, [t_proj_list], [txc_file, txc_status, txc_table, txc_area], queue=False)
+        p_load_btn.click(service.load_for_prosody, [p_proj_list], [lab_ref, info_out, lab_text, lab_source_text, lab_voice, p_line_sel], queue=False)
+        p_line_sel.change(service.on_prosody_line_change, [p_line_sel], [lab_ref, lab_text, lab_source_text, lab_voice, lab_lang_status], queue=False)
+        lab_text.change(service.check_myanmar, [lab_text], [lab_lang_status], queue=False)
 
         # Translator: Strictly for Neural Translation tasks
-        refresh_trl_btn.click(lambda: service.list_db_projects()[1], None, [trl_proj_list])
-        load_trl_btn.click(service.load_for_translation, [trl_proj_list], [trl_table, info_out, trl_area])
+        refresh_trl_btn.click(lambda: service.list_db_projects()[1], None, [trl_proj_list], queue=False)
+        load_trl_btn.click(service.load_for_translation, [trl_proj_list], [trl_table, info_out, trl_area], queue=False)
         bulk_translate_btn.click(service.bulk_translate_gemini, [trl_table, trl_gemini_key, enable_multimodal_context], [trl_table, info_out])
         quick_trl_btn.click(service.translate_one_line, [quick_in], [quick_out])
-        save_trl_btn.click(service.save_translations, [trl_table], [info_out])
+        save_trl_btn.click(service.save_translations, [trl_table], [info_out], queue=False)
 
         # ── AI-FIRST & DECOUPLED STUDIO EVENT HANDLERS ──
         # Custom Actor preset/custom prompt visibility
-        def on_preset_change(val):
-            return gr.update(visible=(val == "Custom Prompt"))
-        cast_persona_preset.change(on_preset_change, [cast_persona_preset], [cast_persona_custom])
-        new_actor_preset.change(on_preset_change, [new_actor_preset], [new_actor_custom])
+        cast_persona_preset.change(
+            lambda val: gr.update(visible=(val == "Custom Prompt"), interactive=True),
+            [cast_persona_preset], [cast_persona_custom], queue=False
+        )
+        new_actor_preset.change(
+            lambda val: gr.update(visible=(val == "Custom Prompt"), interactive=True),
+            [new_actor_preset], [new_actor_custom], queue=False
+        )
 
         # Intelligent Gender & AI Voice Alignment (ကျား/မ နှင့် AI အသံ တိုက်ရိုက်ချိတ်ဆက်မှုစနစ်)
         def on_voice_change_gender_match(voice):
@@ -5001,14 +652,14 @@ def create_ui():
                     return "Puck 🤖"
             return gr.update()
 
-        cast_voice_dropdown.change(on_voice_change_gender_match, [cast_voice_dropdown], [cast_actor_gender])
-        cast_actor_gender.change(on_gender_change_voice_match, [cast_actor_gender, cast_voice_dropdown], [cast_voice_dropdown])
+        cast_voice_dropdown.input(on_voice_change_gender_match, [cast_voice_dropdown], [cast_actor_gender], queue=False)
+        cast_actor_gender.input(on_gender_change_voice_match, [cast_actor_gender, cast_voice_dropdown], [cast_voice_dropdown], queue=False)
 
-        new_actor_voice.change(on_voice_change_gender_match, [new_actor_voice], [new_actor_gender])
-        new_actor_gender.change(on_gender_change_voice_match, [new_actor_gender, new_actor_voice], [new_actor_voice])
+        new_actor_voice.input(on_voice_change_gender_match, [new_actor_voice], [new_actor_gender], queue=False)
+        new_actor_gender.input(on_gender_change_voice_match, [new_actor_gender, new_actor_voice], [new_actor_voice], queue=False)
 
-        vp_voice.change(on_voice_change_gender_match, [vp_voice], [vp_char_gender])
-        vp_char_gender.change(on_gender_change_voice_match, [vp_char_gender, vp_voice], [vp_voice])
+        vp_voice.input(on_voice_change_gender_match, [vp_voice], [vp_char_gender], queue=False)
+        vp_char_gender.input(on_gender_change_voice_match, [vp_char_gender, vp_voice], [vp_voice], queue=False)
 
         # Selection of actor in Character Registry
         def select_actor(evt: gr.SelectData, registry):
@@ -5057,17 +708,83 @@ def create_ui():
             [character_registry_table, review_table, info_out]
         )
 
-        # Row selection listener for Review Board
+        # ── actor_radio: Quick-Cast Radio in Step 2 ──
+        # Refresh radio choices whenever the Registry table changes
+        def refresh_actor_radio(registry_df):
+            if registry_df is None or registry_df.empty:
+                return gr.update(choices=[], value=None)
+            names = []
+            for _, row in registry_df.iterrows():
+                name = str(row.get("Name", "")).strip()
+                voice = str(row.get("Voice", "")).strip()
+                gender = str(row.get("Gender", "")).strip()
+                gender_icon = "♀" if gender.lower() == "female" else ("♂" if gender.lower() == "male" else "·")
+                if name:
+                    names.append(f"{gender_icon} {name}  [{voice}]")
+            return gr.update(choices=names, value=names[0] if names else None)
+
+        character_registry_table.change(
+            refresh_actor_radio,
+            [character_registry_table],
+            [actor_radio],
+            queue=False
+        )
+
+        # When user picks a radio option, sync cast_actor_name (strip the label decoration)
+        def on_actor_radio_select(choice):
+            if not choice:
+                return ""
+            # Format is "♀ Name  [Voice]" — extract the Name part
+            try:
+                name = choice.split("  [")[0].strip()
+                # Remove gender icon prefix (first char + space)
+                name = name[2:].strip() if len(name) > 2 else name
+            except Exception:
+                name = choice
+            return name
+
+        actor_radio.change(
+            on_actor_radio_select,
+            [actor_radio],
+            [cast_actor_name],
+            queue=False
+        )
+
+
+        # Row selection listener for Review Board (single-click fallback)
         def select_review_line(evt: gr.SelectData):
             row = evt.index[0]
             return row, f"L{row+1}"
-            
+
         review_table.select(
             select_review_line,
             None,
-            [selected_line_idx, selected_line_txt]
+            [selected_line_idx, selected_line_txt],
+            queue=False
         )
-        
+
+        # Checkbox batch-selection display: update selected_line_txt when Select column changes
+        def update_selected_lines_display(df):
+            if df is None or df.empty or "Select" not in df.columns:
+                return "None Selected"
+            checked = []
+            for idx, row in df.iterrows():
+                val = row["Select"]
+                if val is True or str(val).lower() == "true" or val == 1 or val == 1.0:
+                    checked.append(f"L{idx+1}")
+            if not checked:
+                return "None Selected"
+            if len(checked) == 1:
+                return checked[0]
+            return f"{', '.join(checked)}  ({len(checked)} lines selected)"
+
+        review_table.change(
+            update_selected_lines_display,
+            [review_table],
+            [selected_line_txt],
+            queue=False
+        )
+
         # Assign Actor to Line click handler
         assign_actor_line_btn.click(
             service.assign_actor_to_line,
@@ -5082,11 +799,124 @@ def create_ui():
             [character_registry_table, review_table, info_out]
         )
 
+        # Voice Audition buttons (main audition section)
+        def set_aoede(): return "Aoede", "⏳ Preparing/playing Aoede voice preview..."
+        def set_kore(): return "Kore", "⏳ Preparing/playing Kore voice preview..."
+        def set_puck(): return "Puck", "⏳ Preparing/playing Puck voice preview..."
+        def set_charon(): return "Charon", "⏳ Preparing/playing Charon voice preview..."
+        def set_fenrir(): return "Fenrir", "⏳ Preparing/playing Fenrir voice preview..."
+
+        btn_aoede.click(
+            set_aoede, None, [current_audition_voice, aia_audition_status], queue=False
+        ).then(service.play_audition_voice_ui, [current_audition_voice], [aia_audition_player, aia_audition_status])
+        btn_kore.click(
+            set_kore, None, [current_audition_voice, aia_audition_status], queue=False
+        ).then(service.play_audition_voice_ui, [current_audition_voice], [aia_audition_player, aia_audition_status])
+        btn_puck.click(
+            set_puck, None, [current_audition_voice, aia_audition_status], queue=False
+        ).then(service.play_audition_voice_ui, [current_audition_voice], [aia_audition_player, aia_audition_status])
+        btn_charon.click(
+            set_charon, None, [current_audition_voice, aia_audition_status], queue=False
+        ).then(service.play_audition_voice_ui, [current_audition_voice], [aia_audition_player, aia_audition_status])
+        btn_fenrir.click(
+            set_fenrir, None, [current_audition_voice, aia_audition_status], queue=False
+        ).then(service.play_audition_voice_ui, [current_audition_voice], [aia_audition_player, aia_audition_status])
+
+        # ── Proposal Popup: Inline Audition Buttons ──
+        # Helper: set proposal_audition_voice state + instant status, then play audio
+        def set_proposal_voice(name):
+            VOICE_LABEL = {
+                "Aoede": "Aoede (Female)", "Kore": "Kore (Female)",
+                "Puck": "Puck (Male)", "Charon": "Charon (Male)", "Fenrir": "Fenrir (Male)"
+            }
+            label = VOICE_LABEL.get(name, name)
+            return name, gr.update(visible=True), f"⏳ Preparing {label} preview..."
+
+        def make_proposal_audition_click(voice_name):
+            return lambda: set_proposal_voice(voice_name)
+
+        for p_btn, v_name in [
+            (proposal_btn_aoede,  "Aoede"),
+            (proposal_btn_kore,   "Kore"),
+            (proposal_btn_puck,   "Puck"),
+            (proposal_btn_charon, "Charon"),
+            (proposal_btn_fenrir, "Fenrir"),
+        ]:
+            p_btn.click(
+                make_proposal_audition_click(v_name),
+                None,
+                [proposal_audition_voice, proposal_audition_player, proposal_audition_status],
+                queue=False
+            ).then(
+                service.play_audition_voice_ui,
+                [proposal_audition_voice],
+                [proposal_audition_player, proposal_audition_status]
+            )
+
+        # Capture selected row in proposal table
+        def select_proposal_row(evt: gr.SelectData):
+            row = evt.index[0]
+            voice_choices = ["Aoede 🤖", "Kore 🤖", "Puck 🤖", "Charon 🤖", "Fenrir 🤖"]
+            return row, f"▶ Row {row+1} selected. Audition a voice, then click 🎯 Apply Voice to Row."
+
+        ai_proposal_table.select(
+            select_proposal_row,
+            None,
+            [proposal_selected_row, proposal_audition_status],
+            queue=False
+        )
+
+        # Apply auditioned voice to the selected proposal row
+        def apply_voice_to_proposal_row(df, row_idx, voice_name):
+            import pandas as pd
+            if df is None or df.empty:
+                return df, "❌ Proposal table is empty."
+            row_idx = int(row_idx)
+            if row_idx < 0 or row_idx >= len(df):
+                return df, "❌ Please select a row in the proposal table first."
+            if not voice_name:
+                return df, "❌ Please audition a voice first."
+            # Normalize: strip emoji suffix the user may have already edited in
+            clean_voice = voice_name.split()[0] if voice_name else "Kore"
+            canonical = f"{clean_voice} 🤖"
+            df = df.copy()
+            df.at[row_idx, "Suggested Voice"] = canonical
+            return df, f"✅ Set row {row_idx+1} ({df.at[row_idx, 'Name']}) → {canonical}"
+
+        proposal_apply_voice_btn.click(
+            apply_voice_to_proposal_row,
+            [ai_proposal_table, proposal_selected_row, proposal_audition_voice],
+            [ai_proposal_table, proposal_audition_status],
+            queue=False
+        )
+
+        # Quick Cast button handler
+        aia_quick_cast_btn.click(
+            service.quick_cast_prep_ui,
+            [current_audition_voice],
+            [add_del_popup, new_actor_voice, new_actor_gender, new_actor_name],
+            queue=False
+        )
+
+        # Manage Custom Actors popup toggle buttons
+        open_char_manager_btn.click(
+            lambda: gr.update(visible=True),
+            None,
+            [add_del_popup],
+            queue=False
+        )
+        close_char_manager_btn.click(
+            lambda: gr.update(visible=False),
+            None,
+            [add_del_popup],
+            queue=False
+        )
+
         # Add & Delete Actor
         add_actor_btn.click(
             service.add_custom_actor,
             [character_registry_table, new_actor_name, new_actor_gender, new_actor_voice, new_actor_preset, new_actor_custom],
-            [character_registry_table, review_table, info_out]
+            [character_registry_table, review_table, info_out, new_actor_name]
         )
         delete_actor_btn.click(
             service.delete_custom_actor,
@@ -5095,16 +925,32 @@ def create_ui():
         )
 
         # AI-Auto loaders and scan
-        refresh_aia_btn.click(lambda: service.list_db_projects()[1], None, [aia_proj_list])
+        refresh_aia_btn.click(lambda: service.list_db_projects()[1], None, [aia_proj_list], queue=False)
         load_aia_btn.click(
             service.load_for_aia_studio,
             [aia_proj_list],
             [character_registry_table, review_table, aia_studio_area, info_out]
         )
         ai_actor_scan_btn.click(
+            lambda: (pd.DataFrame(columns=["Name", "Gender", "Suggested Voice", "Persona", "Line Indices"]), gr.update(visible=True), "⏳ Gemini is scanning script audio and mapping speaking characters... Please wait (15-20 seconds)."),
+            None,
+            [ai_proposal_table, ai_proposal_popup, info_out],
+            queue=False
+        ).then(
             service.scan_actors_ai_first,
             [review_table],
-            [character_registry_table, review_table, info_out]
+            [ai_proposal_table, ai_proposal_popup, info_out]
+        )
+        close_proposal_btn.click(
+            lambda: gr.update(visible=False),
+            None,
+            [ai_proposal_popup],
+            queue=False
+        )
+        register_proposed_btn.click(
+            service.register_proposed_actors_ui,
+            [ai_proposal_table],
+            [character_registry_table, review_table, ai_proposal_popup, info_out]
         )
         run_ai_first_btn.click(
             service.run_ai_first_batch_ui,
@@ -5116,13 +962,20 @@ def create_ui():
             [review_table, aia_length_adjust, ai_thinking_level],
             [review_table, info_out]
         )
+        scan_pacing_btn.click(
+            service.scan_pacing_safety,
+            [review_table],
+            [review_table, info_out],
+            queue=False
+        )
 
         # Standard Render loaders and render
-        refresh_std_btn.click(lambda: service.list_db_projects()[1], None, [std_proj_list])
+        refresh_std_btn.click(lambda: service.list_db_projects()[1], None, [std_proj_list], queue=False)
         load_std_btn.click(
             service.load_for_std_studio,
             [std_proj_list],
-            [std_review_table, std_studio_area, info_out]
+            [std_review_table, std_studio_area, info_out],
+            queue=False
         )
         run_std_batch_btn.click(
             service.synthesize_studio,
@@ -5131,11 +984,12 @@ def create_ui():
         )
 
         # Refined Dubbing Studio timeline assembly & vocal multiplier clicks
-        refresh_proj_btn.click(lambda: service.list_db_projects()[1], None, [db_proj_list])
+        refresh_proj_btn.click(lambda: service.list_db_projects()[1], None, [db_proj_list], queue=False)
         load_db_btn.click(
             service.load_from_db_timeline,
             [db_proj_list],
-            [srt_table, info_out, line_sel, studio_area]
+            [srt_table, info_out, line_sel, studio_area],
+            queue=False
         )
         
         apply_multipliers_btn.click(
@@ -5187,11 +1041,22 @@ def create_ui():
         global_refresh_btn.click(
             global_refresh_all,
             None,
-            [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out, hist_table]
+            [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out, hist_table],
+            queue=False
         )
 
         for r_btn in [q_refresh_btn, p_refresh_btn, t_refresh_btn, refresh_trl_btn, refresh_proj_btn, refresh_aia_btn, refresh_std_btn, refresh_btn, vp_refresh_btn]:
-            r_btn.click(global_refresh_all, None, [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out, hist_table])
+            r_btn.click(global_refresh_all, None, [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out, hist_table], queue=False)
+
+        txc_btn.click(
+            service.run_transcription,
+            [txc_file, txc_lang, txc_engine, txc_gap_threshold, txc_max_words, txc_whisper_model, txc_vosk_model, txc_sherpa_model],
+            [txc_area, txc_status, txc_table]
+        ).then(
+            global_refresh_all,
+            None,
+            [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out, hist_table]
+        )
 
         def global_delete_and_refresh(choice):
             msg = service.delete_db_project(choice)
@@ -5208,16 +1073,16 @@ def create_ui():
             msg = service.clear_full_database()
             hist = service.get_history_data()
             db_text, upd = service.list_db_projects()
-            return hist, db_text, upd, upd, upd, upd, upd, upd, upd, msg
+            return hist, db_text, upd, upd, upd, upd, upd, upd, upd, upd, upd, msg
 
         for btn, inp in zip([q_del_btn, p_del_btn, t_del_btn, trl_del_btn, db_del_btn, aia_del_btn, std_del_btn], 
                             [q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list]):
             btn.click(global_delete_and_refresh, [inp], [global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, info_out])
 
-        clear_hist_btn.click(lambda: (service.clear_db_history(), service.get_history_data()), None, [info_out, hist_table])
-        clean_db_btn.click(clean_all_and_refresh, None, [hist_table, db_projects_out, global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, vp_proj_list, info_out])
+        clear_hist_btn.click(lambda: (service.clear_db_history(), service.get_history_data()), None, [info_out, hist_table], queue=False)
+        clean_db_btn.click(clean_all_and_refresh, None, [hist_table, db_projects_out, global_proj_dropdown, q_proj_list, p_proj_list, t_proj_list, trl_proj_list, db_proj_list, aia_proj_list, std_proj_list, vp_proj_list, info_out])
 
-        save_ai_btn.click(service.save_ai_config, [ai_model, ai_rpm, ai_tpm, ai_rpd, ai_vendor, ai_scope], [ai_status])
+        save_ai_btn.click(service.save_ai_config, [ai_model, ai_rpm, ai_tpm, ai_rpd, ai_vendor, ai_scope], [ai_status], queue=False)
         
         def update_ai_ui(v, s):
             cfg = service.get_ai_config(v, scope=s)
@@ -5229,8 +1094,8 @@ def create_ui():
                 f"Current {s}: {v} ({cfg['model']})"
             )
 
-        ai_vendor.change(update_ai_ui, [ai_vendor, ai_scope], [ai_model, ai_rpm, ai_tpm, ai_rpd, ai_status])
-        ai_scope.change(update_ai_ui, [ai_vendor, ai_scope], [ai_model, ai_rpm, ai_tpm, ai_rpd, ai_status])
+        ai_vendor.change(update_ai_ui, [ai_vendor, ai_scope], [ai_model, ai_rpm, ai_tpm, ai_rpd, ai_status], queue=False)
+        ai_scope.change(update_ai_ui, [ai_vendor, ai_scope], [ai_model, ai_rpm, ai_tpm, ai_rpd, ai_status], queue=False)
         # --- Context-Proximate AI System Prompt Event Handlers ---
         
         # 1. Translation System Prompt
@@ -5241,8 +1106,8 @@ def create_ui():
             prompt, msg = service.reset_ai_prompt("translation")
             return prompt, msg
         
-        save_trl_prompt_btn.click(on_save_trl_prompt, [trl_prompt], [info_out])
-        reset_trl_prompt_btn.click(on_reset_trl_prompt, None, [trl_prompt, info_out])
+        save_trl_prompt_btn.click(on_save_trl_prompt, [trl_prompt], [info_out], queue=False)
+        reset_trl_prompt_btn.click(on_reset_trl_prompt, None, [trl_prompt, info_out], queue=False)
         
         # 2. Prosody System Prompt (Synchronized across AI-Auto and Prosody Lab)
         def on_save_prosody_prompt(prompt):
@@ -5252,11 +1117,11 @@ def create_ui():
             prompt, msg = service.reset_ai_prompt("prosody")
             return prompt, prompt, msg
             
-        save_prosody_prompt_btn.click(on_save_prosody_prompt, [prosody_prompt], [prosody_prompt, lab_prosody_prompt, info_out])
-        reset_prosody_prompt_btn.click(on_reset_prosody_prompt, None, [prosody_prompt, lab_prosody_prompt, info_out])
+        save_prosody_prompt_btn.click(on_save_prosody_prompt, [prosody_prompt], [prosody_prompt, lab_prosody_prompt, info_out], queue=False)
+        reset_prosody_prompt_btn.click(on_reset_prosody_prompt, None, [prosody_prompt, lab_prosody_prompt, info_out], queue=False)
         
-        save_lab_prosody_prompt_btn.click(on_save_prosody_prompt, [lab_prosody_prompt], [prosody_prompt, lab_prosody_prompt, info_out])
-        reset_lab_prosody_prompt_btn.click(on_reset_prosody_prompt, None, [prosody_prompt, lab_prosody_prompt, info_out])
+        save_lab_prosody_prompt_btn.click(on_save_prosody_prompt, [lab_prosody_prompt], [prosody_prompt, lab_prosody_prompt, info_out], queue=False)
+        reset_lab_prosody_prompt_btn.click(on_reset_prosody_prompt, None, [prosody_prompt, lab_prosody_prompt, info_out], queue=False)
         
         # 3. Prompter System Prompt
         def on_save_prompter_prompt(prompt):
@@ -5266,8 +1131,8 @@ def create_ui():
             prompt, msg = service.reset_ai_prompt("prompter")
             return prompt, msg
             
-        save_prompter_prompt_btn.click(on_save_prompter_prompt, [prompter_prompt], [info_out])
-        reset_prompter_prompt_btn.click(on_reset_prompter_prompt, None, [prompter_prompt, info_out])
+        save_prompter_prompt_btn.click(on_save_prompter_prompt, [prompter_prompt], [info_out], queue=False)
+        reset_prompter_prompt_btn.click(on_reset_prompter_prompt, None, [prompter_prompt, info_out], queue=False)
 
         def refresh_ui_handler():
             hist = service.get_history_data()
@@ -5282,26 +1147,30 @@ def create_ui():
         refresh_btn.click(
             refresh_ui_handler,
             None,
-            [hist_table, db_projects_out, db_proj_list, trl_proj_list, q_proj_list, p_proj_list, t_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out]
+            [hist_table, db_projects_out, db_proj_list, trl_proj_list, q_proj_list, p_proj_list, t_proj_list, aia_proj_list, std_proj_list, vp_proj_list, health_out, ai_usage_out],
+            queue=False
         )
 
         # --- Voice & Persona Test Tab Event Handlers ---
         vp_proj_list.change(
             service.get_project_characters,
             [vp_proj_list],
-            [vp_char_list]
+            [vp_char_list],
+            queue=False
         )
         
         vp_load_char_btn.click(
             service.load_character_details_for_test,
             [vp_proj_list, vp_char_list],
-            [vp_char_name, vp_char_gender, vp_voice, vp_persona_preset, vp_persona_custom, vp_ref_audio]
+            [vp_char_name, vp_char_gender, vp_voice, vp_persona_preset, vp_persona_custom, vp_ref_audio],
+            queue=False
         )
         
         vp_persona_preset.change(
-            on_preset_change,
+            lambda val: gr.update(visible=(val == "Custom Prompt"), interactive=True),
             [vp_persona_preset],
-            [vp_persona_custom]
+            [vp_persona_custom],
+            queue=False
         )
         
         vp_run_btn.click(

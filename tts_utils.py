@@ -8,6 +8,12 @@ import numpy as np
 from pathlib import Path
 from datetime import datetime
 
+PROJECT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Project")
+INPUT_DIR = os.path.join(PROJECT_DIR, "input")
+OUTPUT_DIR = os.path.join(PROJECT_DIR, "result")
+os.makedirs(INPUT_DIR, exist_ok=True)
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
 try:
     import my_rust_audio_engine
     RUST_ENGINE_AVAILABLE = True
@@ -308,8 +314,18 @@ def trigger_rust_video_mux(video_path, audio_path, srt_path, burn_subtitles, pre
     if not video_path or not audio_path:
         return None, "❌ Error: Video and Audio paths are required."
         
-    output_video_path = os.path.join("tts_output", f"final_master_{int(time.time())}.mp4")
-    os.makedirs("tts_output", exist_ok=True)
+    # Fix C1: Resolve real path of SRT if passed as a Gradio file object or dict
+    real_srt_path = ""
+    if srt_path:
+        if hasattr(srt_path, "name"):
+            real_srt_path = srt_path.name
+        elif isinstance(srt_path, str):
+            real_srt_path = srt_path
+        elif isinstance(srt_path, dict) and "name" in srt_path:
+            real_srt_path = srt_path["name"]
+
+    output_video_path = os.path.join(OUTPUT_DIR, f"final_master_{int(time.time())}.mp4")
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
     
     # Callback closure for Rust to update Gradio UI progress bar
     def progress_callback(ratio):
@@ -333,7 +349,7 @@ def trigger_rust_video_mux(video_path, audio_path, srt_path, burn_subtitles, pre
             my_rust_audio_engine.process_video_output(
                 str(video_path),
                 str(audio_path),
-                str(srt_path) if srt_path else "",
+                str(real_srt_path) if real_srt_path else "",
                 output_video_path,
                 bool(burn_subtitles),
                 str(preset),
@@ -343,17 +359,20 @@ def trigger_rust_video_mux(video_path, audio_path, srt_path, burn_subtitles, pre
         except Exception as e:
             return None, f"❌ Rust Video Engine Error: {e}"
     else:
-        return slow_python_subprocess_ffmpeg_fallback(video_path, audio_path, srt_path, burn_subtitles, preset, output_video_path, progress)
+        return slow_python_subprocess_ffmpeg_fallback(video_path, audio_path, real_srt_path, burn_subtitles, preset, output_video_path, progress)
 
 def slow_python_subprocess_ffmpeg_fallback(video_path, audio_path, srt_path, burn_subtitles, preset, output_path, progress=None):
     """
     Fallback method using raw python subprocess calls.
     """
     import subprocess
+    # Fix C2: Explicitly map video from input 0, and audio from input 1
     args = [
         "ffmpeg", "-y",
         "-i", str(video_path),
         "-i", str(audio_path),
+        "-map", "0:v:0",
+        "-map", "1:a:0"
     ]
     if burn_subtitles and srt_path:
         args.extend(["-vf", f"subtitles='{srt_path}'"])
@@ -388,8 +407,8 @@ def process_srt_with_rust(input_file, shift_seconds=0.0, speed_scale=1.0):
     if not input_file or not os.path.exists(input_file):
         return None, "❌ Error: Input SRT file does not exist."
         
-    output_srt = os.path.join("tts_output", f"processed_{int(time.time())}.srt")
-    os.makedirs("tts_output", exist_ok=True)
+    output_srt = os.path.join(OUTPUT_DIR, f"processed_{int(time.time())}.srt")
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
     
     shift_ms = int(shift_seconds * 1000)
     
@@ -432,8 +451,8 @@ def process_audio_with_rust(input_file, gain_db=0.0, fade_in_sec=0.0, fade_out_s
     if not input_file or not os.path.exists(input_file):
         return None, "❌ Error: Input Audio file does not exist."
         
-    output_audio = os.path.join("tts_output", f"processed_{int(time.time())}.wav")
-    os.makedirs("tts_output", exist_ok=True)
+    output_audio = os.path.join(OUTPUT_DIR, f"processed_{int(time.time())}.wav")
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
     
     if RUST_ENGINE_AVAILABLE:
         try:
